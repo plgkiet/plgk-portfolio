@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 // the planet is heavy to build: load it only once the loader has finished drawing
 const World = lazy(() => import('./World.jsx'))
+import Sheet from './Sheet.jsx'
 import { state } from '../state.js'
 
 // Far star shell, slowly turning; drifts a little with scroll.
@@ -52,6 +53,7 @@ export default function Scene() {
         <Stars />
         <Suspense fallback={null}><World /></Suspense>
         <Pointer />
+        <Sheet />
       </Canvas>
     </div>
   )

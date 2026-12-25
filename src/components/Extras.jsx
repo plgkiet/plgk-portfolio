@@ -597,25 +597,16 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`
 const waveFS = `
-uniform sampler2D map; uniform float uO; uniform float uH; uniform vec2 uM; uniform vec3 uC;
+uniform sampler2D map; uniform float uO;
 varying vec2 vUv;
-void main() {
-  vec4 c = texture2D(map, vUv);
-  // hover (after jesperlandberg.com): the card washes into its own colour, lit by a soft spot under the cursor
-  vec2 d = (vUv - uM) * vec2(1.43, 1.0);
-  float spot = exp(-dot(d, d) * 3.2);
-  vec3 lo = uC * 0.42, hi = mix(uC, vec3(1.0), 0.55);
-  vec3 wash = mix(lo, hi, spot) + (1.0 - vUv.y) * 0.04;
-  float k = uH * mix(0.4, 0.94, smoothstep(0.16, 0.42, vUv.y));
-  gl_FragColor = vec4(mix(c.rgb, wash, k), c.a * uO);
-}`
+void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb, c.a * uO); }`
 export function ReelOrbit() {
   const group = useRef()
   const { camera, gl, pointer } = useThree()
   const hov = useRef(-1)
   const geo = useMemo(() => new THREE.PlaneGeometry(WW, WH, 48, 1), [])
   const mats = useMemo(() => projects.map((p, k) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: cardTexture(p, k) }, uOff: { value: 0 }, uA: { value: 0.7 }, uK: { value: Math.PI / WSTEP }, uDip: { value: -4.6 }, uW: { value: 6 }, uO: { value: 1 }, uH: { value: 0 }, uM: { value: new THREE.Vector2(0.5, 0.5) }, uC: { value: new THREE.Color(p.accent || '#e9c9a0') } },
+    uniforms: { map: { value: cardTexture(p, k) }, uOff: { value: 0 }, uA: { value: 0.7 }, uK: { value: Math.PI / WSTEP }, uDip: { value: -4.6 }, uW: { value: 6 }, uO: { value: 1 } },
     vertexShader: waveVS, fragmentShader: waveFS, transparent: true, side: THREE.DoubleSide,
   })), [])
   const cur = useRef(-3), vel = useRef(0)
@@ -635,9 +626,6 @@ export function ReelOrbit() {
     const hk = a > 0.5 && Math.abs(pointer.y) < 0.62 ? Math.round(fk) : -1
     if (hk !== hov.current) { hov.current = hk; document.body.style.cursor = hk >= 0 && projects[hk] ? 'pointer' : '' }
     mats.forEach((m, k) => {
-      const on = k === hk
-      m.uniforms.uH.value += ((on ? 1 : 0) - m.uniforms.uH.value) * (1 - Math.pow(on ? 0.002 : 0.01, dt))
-      if (on) m.uniforms.uM.value.lerp(new THREE.Vector2(fk - k + 0.5, pointer.y / 1.24 + 0.5), 1 - Math.pow(0.001, dt))
       const off = (k - cur.current) * WSTEP
       m.uniforms.uOff.value = off
       m.uniforms.uA.value = 0.7 + Math.min(0.8, Math.abs(vel.current) * 0.25)

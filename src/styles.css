@@ -771,3 +771,4 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
   .crt__live .crt__copy { width: auto !important; left: 7%; right: 7% !important; bottom: 10% !important; }
   .crt__copy h2 { font-size: 34px !important; }
 }
+
