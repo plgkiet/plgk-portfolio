@@ -20,10 +20,3 @@ export const logoPath = (() => {
   const ring = (pts) => 'M' + pts.map(toPt).join('L') + 'Z'
   return data.shapes.map((s) => ring(s.outer) + s.holes.map(ring).join('')).join('')
 })()
-
-// every contour on its own, so each can be traced end to end (the loader)
-export const logoRings = (() => {
-  const toPt = ([x, y]) => `${((x + 1) * 100).toFixed(2)} ${((-y + 1 / data.aspect) * 100).toFixed(2)}`
-  const ring = (pts) => 'M' + pts.map(toPt).join('L') + 'Z'
-  return data.shapes.flatMap((s) => [s.outer, ...s.holes]).map(ring)
-})()

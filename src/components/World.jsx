@@ -3,15 +3,16 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { projects } from '../data/projects.js'
-import { state, CREAM } from '../state.js'
+import { state, CREAM, BOOT_HOLD } from '../state.js'
 import { chapters, chapterOf } from '../story.js'
 import { ReelOrbit } from './Extras.jsx'
 import Reveal from './Reveal.jsx'
 
 /*
   A pocket planet (after messenger.abeto.co): a little messenger walks on a toon-shaded world.
-  Each project is a house on the planet. The character always stands at the top of the world;
+  The road is marked by one signpost per chapter. The character always stands at the top of the world;
   walking rotates the planet underneath, so the camera can stay simple.
 */
 
@@ -32,8 +33,8 @@ const rand = rng(26)
 const simplex = new SimplexNoise({ random: rand })
 
 const SPAWN = new THREE.Vector3(0, 1, 0)
-// fibonacci-ish spread; the first house sits just ahead of the spawn point
-export const SITES = projects.map((_, i) => {
+// invisible waypoints that shape the road and the clearings (nothing is drawn on them), fibonacci-ish spread
+const SITES = projects.map((_, i) => {
   const y = 0.78 - i * (1.62 / (projects.length - 1))
   const r = Math.sqrt(1 - y * y)
   const th = -Math.PI / 2 + i * 2.39996
@@ -55,7 +56,7 @@ function baseHeight(d) {
 }
 
 // ---------- the journey ----------
-// A winding route that visits every house, skirts lakes and climbs to a signpost per chapter.
+// A winding route that passes every waypoint, skirts lakes and climbs to a signpost per chapter.
 // Scroll position maps straight to a point on it, so the messenger walks wherever you scroll.
 const isLand = (d) => baseHeight(d) > WATER + 0.035
 function nearLand(d) {
@@ -92,9 +93,9 @@ const SIGN_WP = [0]
       side.normalize()
       go(o.clone().multiplyScalar(Math.cos(0.32)).addScaledVector(side, Math.sin(0.32)).normalize())
     }
-    // next chapter's signpost: a little further on, bending away from the house
+    // next chapter's signpost: a little further on, bending away from the waypoint
     const turn = new THREE.Vector3().crossVectors(cur, heading).normalize()
-    // straight on from the house, no zig-zag
+    // straight on from the waypoint, no zig-zag
     let sign = cur.clone().addScaledVector(heading, 0.3).addScaledVector(turn, 0).normalize()
     sign = nearLand(sign)
     go(sign)
@@ -117,7 +118,7 @@ for (let i = 0; i < WP.length - 1; i++) {
   }
 }
 PATH.push(WP[WP.length - 1].clone())
-// straighten the road: diffuse every kink away, then move the houses off the road (not the road round them)
+// straighten the road: diffuse every kink away, then move the waypoints off the road (not the road round them)
 for (let it = 0; it < 1600; it++) {
   for (let i = 1; i < PATH.length - 1; i++) PATH[i].multiplyScalar(2).add(PATH[i - 1]).add(PATH[i + 1]).normalize()
 }
@@ -252,9 +253,9 @@ const grad = (() => {
   return t
 })()
 const mats = {}
-function toon(color, { flat = true, emissive = '#000000', vertexColors = false, transparent = false } = {}) {
+function toon(color, { flat = true, emissive = '#000000', vertexColors = false, transparent = 0 } = {}) {
   const key = [color, flat, emissive, vertexColors, transparent].join()
-  return (mats[key] ||= new THREE.MeshToonMaterial({ color, gradientMap: grad, flatShading: flat, emissive, vertexColors, transparent, opacity: transparent ? 0.92 : 1 }))
+  return (mats[key] ||= new THREE.MeshToonMaterial({ color, gradientMap: grad, flatShading: flat, emissive, vertexColors, transparent: !!transparent, opacity: transparent || 1 }))
 }
 const outlines = {}
 function outlineMat(w) {
@@ -340,7 +341,6 @@ const surface = (dir, sink = 0.01) => dir.clone().multiplyScalar(R + Math.max(he
 // obstacles the walker slides around: { dir, r (angular radius), cos }
 const OBST = []
 const addObst = (dir, r) => OBST.push({ dir, r, cos: Math.cos(r) })
-SITES.forEach((d) => addObst(d, 0.072))
 SIGN_DIRS.forEach((d) => addObst(d, 0.014))
 
 function scatter(n, minSep, keepOut) {
@@ -420,35 +420,70 @@ function buildClouds() {
   return groups
 }
 
-// ---------- houses ----------
+// ---------- car, signposts, characters ----------
 // the messenger and Bơ ride a little car instead of walking
 const DRIVE = true
 
-const G = {
-  // open-top two-row car (front = +z): driver up front, Bơ in the back
-  carBody: new THREE.BoxGeometry(0.3, 0.09, 0.6).translate(0, 0.1, 0),
-  carHood: new THREE.BoxGeometry(0.28, 0.05, 0.15).translate(0, 0.165, 0.215),
-  carBack: new THREE.BoxGeometry(0.28, 0.05, 0.07).translate(0, 0.165, -0.26),
-  carSide: new THREE.BoxGeometry(0.026, 0.05, 0.3).translate(0, 0.165, -0.02),
-  carSeat: new THREE.BoxGeometry(0.22, 0.11, 0.035).translate(0, 0.2, 0),
-  carGlass: new THREE.BoxGeometry(0.26, 0.075, 0.012).translate(0, 0.228, 0.14),
-  carWheel: new THREE.CylinderGeometry(0.056, 0.056, 0.045, 14).rotateZ(Math.PI / 2),
-  carBumper: new THREE.BoxGeometry(0.32, 0.03, 0.03),
-  carStripe: new THREE.BoxGeometry(0.304, 0.018, 0.5).translate(0, 0.115, 0),
-  carWheelArc: new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4),
-  carLamp: new THREE.BoxGeometry(0.05, 0.03, 0.01),
+// a side silhouette drawn in (z, y), given a width and soft edges
+function profile(width, draw, bevel = 0.007) {
+  const p = new THREE.Shape()
+  draw(p)
+  return new THREE.ExtrudeGeometry(p, { depth: width, curveSegments: 10, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 })
+    .translate(0, 0, -width / 2)
+    .rotateY(-Math.PI / 2)
+}
 
-  walls: new THREE.BoxGeometry(0.3, 0.24, 0.26).translate(0, 0.12, 0),
-  roof: new THREE.ConeGeometry(0.25, 0.2, 4).rotateY(Math.PI / 4).translate(0, 0.34, 0),
-  door: new THREE.BoxGeometry(0.07, 0.11, 0.012).translate(0, 0.055, 0.131),
-  win: new THREE.BoxGeometry(0.055, 0.055, 0.012),
-  chimney: new THREE.BoxGeometry(0.04, 0.1, 0.04).translate(0.07, 0.38, -0.04),
-  tower: new THREE.CylinderGeometry(0.13, 0.15, 0.44, 8).translate(0, 0.22, 0),
-  towerRoof: new THREE.ConeGeometry(0.18, 0.24, 8).translate(0, 0.56, 0),
-  base: new THREE.CylinderGeometry(0.17, 0.18, 0.17, 10).translate(0, 0.085, 0),
-  dome: new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.17, 0),
-  pole: new THREE.CylinderGeometry(0.006, 0.006, 0.36, 4).translate(0, 0.18, 0),
-  flag: new THREE.PlaneGeometry(0.13, 0.08).translate(0.065, 0, 0),
+const G = {
+  // open-top two-row roadster (front = +z): driver up front, Bơ in the back
+  carBody: profile(0.25, (p) => {
+    p.moveTo(-0.3, 0.085)
+    p.lineTo(-0.268, 0.06)
+    p.absarc(-0.2, 0.06, 0.068, Math.PI, 0, true)
+    p.lineTo(0.132, 0.06)
+    p.absarc(0.2, 0.06, 0.068, Math.PI, 0, true)
+    p.lineTo(0.3, 0.085)
+    p.quadraticCurveTo(0.31, 0.142, 0.28, 0.142)
+    p.lineTo(-0.28, 0.142)
+    p.quadraticCurveTo(-0.31, 0.142, -0.3, 0.085)
+  }),
+  carHood: profile(0.225, (p) => {
+    p.moveTo(0.14, 0.14)
+    p.lineTo(0.14, 0.192)
+    p.quadraticCurveTo(0.29, 0.192, 0.298, 0.14)
+  }),
+  carTail: profile(0.225, (p) => {
+    p.moveTo(-0.222, 0.14)
+    p.lineTo(-0.222, 0.188)
+    p.quadraticCurveTo(-0.292, 0.186, -0.298, 0.14)
+  }),
+  // doors dip in the middle
+  carDoor: profile(0.012, (p) => {
+    p.moveTo(-0.225, 0.14)
+    p.lineTo(-0.225, 0.188)
+    p.quadraticCurveTo(-0.16, 0.166, -0.06, 0.166)
+    p.quadraticCurveTo(0.09, 0.164, 0.145, 0.192)
+    p.lineTo(0.145, 0.14)
+  }),
+  carFender: profile(0.044, (p) => {
+    p.absarc(0, 0, 0.08, 0, Math.PI, false)
+    p.absarc(0, 0, 0.066, Math.PI, 0, true)
+  }, 0.003),
+  carSill: new THREE.BoxGeometry(0.284, 0.016, 0.24).translate(0, 0.082, 0),
+  carSeat: new RoundedBoxGeometry(0.21, 0.11, 0.035, 2, 0.014).translate(0, 0.2, 0),
+  carGlass: new THREE.BoxGeometry(0.222, 0.066, 0.005).translate(0, 0.038, 0),
+  carPost: new THREE.CylinderGeometry(0.006, 0.006, 0.076, 6).translate(0, 0.038, 0),
+  carRail: new THREE.CapsuleGeometry(0.006, 0.226, 3, 6).rotateZ(Math.PI / 2).translate(0, 0.075, 0),
+  carSteer: new THREE.TorusGeometry(0.032, 0.006, 6, 16),
+  carTyre: new THREE.CylinderGeometry(0.056, 0.056, 0.045, 18).rotateZ(Math.PI / 2),
+  carRim: new THREE.CylinderGeometry(0.034, 0.034, 0.05, 8).rotateZ(Math.PI / 2),
+  carCap: new THREE.CylinderGeometry(0.013, 0.013, 0.056, 8).rotateZ(Math.PI / 2),
+  carBumper: new THREE.CapsuleGeometry(0.013, 0.25, 4, 8).rotateZ(Math.PI / 2),
+  carGrille: new RoundedBoxGeometry(0.1, 0.036, 0.014, 2, 0.006),
+  carBar: new THREE.BoxGeometry(0.006, 0.03, 0.006),
+  carLampRim: new THREE.CylinderGeometry(0.029, 0.025, 0.03, 14).rotateX(Math.PI / 2),
+  carLamp: new THREE.CylinderGeometry(0.021, 0.021, 0.006, 14).rotateX(Math.PI / 2),
+  carTailLamp: new THREE.CylinderGeometry(0.014, 0.014, 0.012, 10).rotateX(Math.PI / 2),
+
   signPole: new THREE.CylinderGeometry(0.008, 0.01, 0.3, 5).translate(0, 0.15, 0),
   signBoard: new THREE.BoxGeometry(0.16, 0.07, 0.015).translate(0, 0.27, 0),
   // voxel messenger (same box language as plgk-office's VoxelAgent)
@@ -473,38 +508,8 @@ const G = {
   blob: new THREE.CircleGeometry(0.12, 20).rotateX(-Math.PI / 2),
   ring: new THREE.RingGeometry(0.05, 0.07, 28).rotateX(-Math.PI / 2),
 }
-const WALL = '#efe3c8'
-const WIN = { emissive: '#ffcf7a' }
-
-function labelTexture(p, i) {
-  const c = document.createElement('canvas')
-  c.width = 640
-  c.height = 150
-  const x = c.getContext('2d')
-  x.fillStyle = 'rgba(14,13,11,0.86)'
-  x.beginPath()
-  x.roundRect(4, 4, 632, 142, 70)
-  x.fill()
-  x.strokeStyle = p.accent
-  x.lineWidth = 4
-  x.stroke()
-  x.fillStyle = p.accent
-  x.font = '700 54px "JetBrains Mono", monospace'
-  x.textBaseline = 'middle'
-  x.fillText(String(i + 1).padStart(2, '0'), 50, 77)
-  x.fillStyle = '#f3ece0'
-  let fs = 50
-  const t = p.title.toUpperCase()
-  do { x.font = `800 ${fs}px Archivo, sans-serif`; fs -= 2 } while (x.measureText(t).width > 440 && fs > 20)
-  x.fillText(t, 160, 79)
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  return tex
-}
-
 function signTexture(i) {
-  // the chapters are the landmarks now: a big dark pill like the old project tags
+  // the chapters are the only landmarks: a big dark pill
   const c = document.createElement('canvas')
   c.width = 720
   c.height = 150
@@ -554,92 +559,51 @@ function Sign({ i, api }) {
   )
 }
 
-function House({ p, i, dir, api }) {
-  const flag = useRef()
-  const label = useRef()
-  const variant = i % 3
-  const { position, quaternion } = useMemo(() => {
-    // front door faces the planet's "north" so it is readable on approach
-    return { position: surface(dir, 0.005), quaternion: placeQ(dir, i * 1.3) }
-  }, [dir, i])
-  const tex = useMemo(() => labelTexture(p, i), [p, i])
-  useEffect(() => () => tex.dispose(), [tex])
-  const top = variant === 1 ? 0.92 : 0.74
-  useEffect(() => {
-    api.current.flags[i] = flag.current
-    api.current.labels[i] = label.current
-  }, [api, i])
-  return (
-    <group position={position} quaternion={quaternion} userData={{ house: i }}>
-      {variant === 0 && (
-        <>
-          <T geo={G.walls} color={WALL} />
-          <T geo={G.roof} color={p.accent} />
-          <T geo={G.chimney} color="#b9a78a" />
-          <T geo={G.door} color="#6b4a33" w={0.004} />
-          <T geo={G.win} color="#ffcf7a" opts={WIN} position={[-0.085, 0.15, 0.131]} w={0.004} />
-          <T geo={G.win} color="#ffcf7a" opts={WIN} position={[0.085, 0.15, 0.131]} w={0.004} />
-        </>
-      )}
-      {variant === 1 && (
-        <>
-          <T geo={G.tower} color={WALL} />
-          <T geo={G.towerRoof} color={p.accent} />
-          <T geo={G.door} color="#6b4a33" position={[0, 0, 0.012]} w={0.004} />
-          <T geo={G.win} color="#ffcf7a" opts={WIN} position={[0, 0.3, 0.135]} w={0.004} />
-        </>
-      )}
-      {variant === 2 && (
-        <>
-          <T geo={G.base} color={WALL} />
-          <T geo={G.dome} color={p.accent} />
-          <T geo={G.door} color="#6b4a33" position={[0, 0, 0.045]} w={0.004} />
-          <T geo={G.win} color="#ffcf7a" opts={WIN} position={[0.1, 0.1, 0.14]} rotation-y={0.6} w={0.004} />
-        </>
-      )}
-      <group position={[-0.24, 0, 0.08]}>
-        <T geo={G.pole} color="#4a3b2c" w={0.004} />
-        <group ref={flag} position={[0, 0.32, 0]}>
-          <mesh geometry={G.flag} material={toon(p.accent, { flat: false })} material-side={THREE.DoubleSide} />
-        </group>
-      </group>
-      <sprite ref={label} position={[0, top, 0]} scale={[0.64, 0.15, 1]} renderOrder={5}>
-        <spriteMaterial map={tex} transparent depthWrite={false} />
-      </sprite>
-    </group>
-  )
-}
-
 function Messenger({ api }) {
   const r = useRef({})
   useEffect(() => {
     api.current.rig = r.current
   }, [api])
   const set = (k) => (el) => (r.current[k] = el)
-  const COAT = '#d0583c', PANTS = '#2f3442', SKIN = '#f1c27d', HAIR = '#2b1d14', CAP = '#2f4858'
+  const COAT = '#d0583c', PANTS = '#2f3442', SKIN = '#f1c27d', HAIR = '#2b1d14', CAP = '#2f4858', RED = '#c22f33'
   return (
     <group ref={set('root')}>
       <mesh geometry={G.blob} position-y={0.004} renderOrder={1}>
         <meshBasicMaterial color="#1b1813" transparent opacity={0.28} depthWrite={false} />
       </mesh>
       <group ref={set('car')}>
-        <T geo={G.carBody} color="#b3262b" w={0.007} />
-        <mesh geometry={G.carStripe} material={toon(CREAM)} />
-        <T geo={G.carHood} color="#b3262b" w={0.005} />
-        <T geo={G.carBack} color="#b3262b" w={0.005} />
-        <T geo={G.carSide} color="#b3262b" position={[-0.137, 0, 0]} w={0.003} />
-        <T geo={G.carSide} color="#b3262b" position={[0.137, 0, 0]} w={0.003} />
-        <T geo={G.carSeat} color="#5a3b26" position={[0, 0, 0.0]} w={0.004} />
-        <T geo={G.carSeat} color="#5a3b26" position={[0, 0, -0.205]} w={0.004} />
-        <mesh geometry={G.carGlass} material={toon('#bfe3ef', { transparent: true })} />
-        <T geo={G.carBumper} color="#2b2622" position={[0, 0.07, 0.305]} w={0.003} />
-        <T geo={G.carBumper} color="#2b2622" position={[0, 0.07, -0.305]} w={0.003} />
-        <mesh geometry={G.carLamp} material={toon('#fff3c4', { emissive: '#9a8a50' })} position={[-0.095, 0.125, 0.302]} />
-        <mesh geometry={G.carLamp} material={toon('#fff3c4', { emissive: '#9a8a50' })} position={[0.095, 0.125, 0.302]} />
-        <mesh geometry={G.carLamp} material={toon('#ff5a4a', { emissive: '#7a1a14' })} position={[-0.1, 0.125, -0.302]} />
-        <mesh geometry={G.carLamp} material={toon('#ff5a4a', { emissive: '#7a1a14' })} position={[0.1, 0.125, -0.302]} />
+        <T geo={G.carBody} color={RED} w={0.006} />
+        <T geo={G.carHood} color={RED} w={0.004} />
+        <T geo={G.carTail} color={RED} w={0.004} />
+        <mesh geometry={G.carSill} material={toon(CREAM)} />
+        {[-1, 1].map((x) => (
+          <group key={x}>
+            <T geo={G.carDoor} color={RED} position={[x * 0.125, 0, 0]} w={0.003} />
+            {[0.2, -0.2].map((z) => <T key={z} geo={G.carFender} color="#8f1d22" position={[x * 0.152, 0.058, z]} w={0.003} />)}
+            {/* round headlights in cream rims, little round tail lights */}
+            <T geo={G.carLampRim} color={CREAM} position={[x * 0.09, 0.142, 0.302]} w={0.003} />
+            <mesh geometry={G.carLamp} material={toon('#fff3c4', { emissive: '#9a8a50' })} position={[x * 0.09, 0.142, 0.318]} />
+            <T geo={G.carTailLamp} color="#ff5a4a" opts={{ emissive: '#7a1a14' }} position={[x * 0.098, 0.128, -0.31]} w={0.003} />
+            <T geo={G.carPost} color={CREAM} position={[x * 0.115, 0.194, 0.15]} rotation-x={-0.14} w={0.002} />
+          </group>
+        ))}
+        <T geo={G.carGrille} color="#2b2622" position={[0, 0.118, 0.311]} w={0.002} />
+        {[-0.03, -0.01, 0.01, 0.03].map((x) => <mesh key={x} geometry={G.carBar} material={toon(CREAM)} position={[x, 0.118, 0.319]} />)}
+        <T geo={G.carBumper} color={CREAM} position={[0, 0.075, 0.318]} w={0.003} />
+        <T geo={G.carBumper} color={CREAM} position={[0, 0.075, -0.316]} w={0.003} />
+        <T geo={G.carSeat} color="#8a5a36" w={0.004} />
+        <T geo={G.carSeat} color="#8a5a36" position={[0, 0, -0.205]} w={0.004} />
+        <mesh geometry={G.carSteer} material={toon('#2b2622')} position={[0, 0.212, 0.112]} rotation-x={0.4} />
+        <group position={[0, 0.194, 0.15]} rotation-x={-0.14}>
+          <T geo={G.carRail} color={CREAM} w={0.002} />
+          <mesh geometry={G.carGlass} material={toon('#bfe3ef', { transparent: 0.4 })} />
+        </group>
         {[[-0.155, 0.2], [0.155, 0.2], [-0.155, -0.2], [0.155, -0.2]].map(([x, z], i) => (
-          <group key={i} ref={set('wheel' + i)} position={[x, 0.056, z]}><T geo={G.carWheel} color="#1f1d1a" w={0.004} /></group>
+          <group key={i} ref={set('wheel' + i)} position={[x, 0.056, z]}>
+            <T geo={G.carTyre} color="#1f1d1a" w={0.004} />
+            <mesh geometry={G.carRim} material={toon(CREAM)} />
+            <mesh geometry={G.carCap} material={toon(RED)} />
+          </group>
         ))}
       </group>
       <group ref={set('body')}>
@@ -758,6 +722,12 @@ function useScrollKey() {
 }
 
 const easeOut = (t) => 1 - Math.pow(1 - t, 4)
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+// the opening: the dead planet turns at SPIN for about BOOT_HOLD seconds, then DIVE seconds down to the car.
+// The turn starts far enough back that it glides to a stop exactly at the hero view.
+const BOOT_SUN = new THREE.Color('#ffe2c4')
+const SPIN = 0.9, DIVE = 2.6
+const SPIN_OUT = (SPIN * DIVE) / 2
 
 export default function World() {
   const planet = useRef()
@@ -766,8 +736,7 @@ export default function World() {
   const atmo = useRef()
   const sunRef = useRef()
   const hemiRef = useRef()
-  const houses = useRef([])
-  const api = useRef({ flags: [], labels: [], signs: [] })
+  const api = useRef({ signs: [] })
   const { camera, raycaster, size } = useThree()
   const readKey = useScrollKey()
 
@@ -776,7 +745,7 @@ export default function World() {
   const flora = useMemo(buildFlora, [])
   const clouds = useMemo(buildClouds, [])
 
-  const walk = useRef({ dog: new THREE.Vector3(0.05, 1, 0.08).normalize(), dogV: 0, dogYaw: 0, dogPhase: 0, sun: null, sunT: 0, yaw: 0.5, v: 0, phase: 0, target: null, open: -1, auto: null, near: -1, h: 0.035, autoYaw: 0 })
+  const walk = useRef({ dog: new THREE.Vector3(0.05, 1, 0.08).normalize(), dogV: 0, dogYaw: 0, dogPhase: 0, sun: null, sunT: 0, yaw: 0.5, v: 0, phase: 0, target: null, h: 0.035, autoYaw: 0 })
   const keys = useRef({})
   const tmp = useMemo(
     () => ({ q: new THREE.Quaternion(), qi: new THREE.Quaternion(), dq: new THREE.Quaternion(), c: new THREE.Vector3(), v: new THREE.Vector3(), a: new THREE.Vector3(), T: new THREE.Vector3(), col: new THREE.Color(), prev: new THREE.Quaternion(), b: new THREE.Vector3() }),
@@ -784,16 +753,6 @@ export default function World() {
   )
 
   const atmoUniforms = useMemo(() => ({ uColor: { value: new THREE.Color('#ffcf9a') } }), [])
-
-  // walk target next to a house (just outside its door ring), from the walker's side
-  const approach = (idx) => {
-    const o = SITES[idx]
-    const c = tmp.c.copy(UP).applyQuaternion(tmp.qi.copy(planet.current.quaternion).invert())
-    const side = c.clone().addScaledVector(o, -c.dot(o))
-    if (side.lengthSq() < 1e-6) side.set(1, 0, 0)
-    side.normalize()
-    return o.clone().multiplyScalar(Math.cos(0.13)).addScaledVector(side, Math.sin(0.13)).normalize()
-  }
 
   useEffect(() => {
     const hero = document.querySelector('.hero')
@@ -819,23 +778,11 @@ export default function World() {
       if (!click) return
       const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
       raycaster.setFromCamera(ndc, camera)
-      const hh = raycaster.intersectObjects(houses.current.filter(Boolean), true)[0]
-      if (hh) {
-        let o = hh.object
-        while (o && o.userData.house === undefined) o = o.parent
-        if (o) {
-          walk.current.target = approach(o.userData.house)
-          walk.current.open = o.userData.house
-          walk.current.free = true
-          return
-        }
-      }
       const hit = raycaster.intersectObject(terrain.current, false)[0]
       if (!hit) return
       const local = planet.current.worldToLocal(hit.point.clone()).normalize()
       if (height(local) < WATER + 0.004) return
       walk.current.target = local
-      walk.current.open = -1
       walk.current.free = true
       marker.current.position.copy(surface(local, -0.004))
       marker.current.quaternion.copy(placeQ(local, 0))
@@ -848,9 +795,6 @@ export default function World() {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft'].includes(k)) {
         keys.current[k] = true
         if (k.startsWith('Arrow')) e.preventDefault()
-      }
-      if ((k === 'KeyE' || k === 'Enter') && walk.current.near >= 0) {
-        window.dispatchEvent(new CustomEvent('plgk:open', { detail: projects[walk.current.near].id }))
       }
     }
     const ku = (e) => (keys.current[e.code] = false)
@@ -895,6 +839,16 @@ export default function World() {
       KEYS.retro.d = clamp(19 / Math.max(0.2, rr.h), 16, 50)
       KEYS.retro.e = 0.35
     }
+    // ---- the opening ----
+    if (state.boot && w.bootT === undefined) w.bootT = t
+    if (state.introStart < 0 && state.intro > 0) { state.introStart = t; w.spin0 = w.spin || 0 }
+    const it0 = state.introStart < 0 ? 0 : Math.min(1, (t - state.introStart) / DIVE)
+    const ip = easeInOut(it0)
+    const bt = w.bootT === undefined ? 0 : t - w.bootT
+    w.spin = state.introStart < 0 ? -SPIN_OUT - SPIN * (BOOT_HOLD - bt) : w.spin0 * (1 - it0) * (1 - it0)
+    state.dead = state.introStart < 0 ? 1 : 1 - smoothstep(it0, 0.05, 0.62)
+    rig.root.scale.setScalar(smoothstep(it0, 0.3, 0.6) || 1e-4)
+    if (api.current.dog) api.current.dog.root.visible = it0 > 0.6
     let k = readKey()
     state.section = k.name
     if (state.reel) {
@@ -902,8 +856,9 @@ export default function World() {
       const a = state.reel.a
       k = { ...k, focus: lerp(k.focus, 1, a), d: lerp(k.d, 15, a), e: lerp(k.e, 0.05, a), x: lerp(k.x, 0, a), y: lerp(k.y, 0, a) }
     }
+    if (ip < 1) k = { ...k, focus: lerp(1, k.focus, ip), e: lerp(0.22, k.e, ip), x: lerp(0, k.x, ip), y: lerp(0, k.y, ip) }
     const inHero = k.name === 'hero'
-    state.reveal = inHero && !state.covered ? 1 : 0
+    state.reveal = state.covered ? 0 : 1 // the cursor blob works in every chapter
     // ---- input → desired direction (world tangent plane at the top) ----
     const yaw = state.camYaw + w.autoYaw
     let want = null
@@ -914,30 +869,18 @@ export default function World() {
     if (inHero && (f || s)) {
       want = tmp.v.set(-Math.sin(yaw) * f + Math.cos(yaw) * s, 0, -Math.cos(yaw) * f - Math.sin(yaw) * s).normalize()
       w.target = null
-      w.open = -1
       if (kk.ShiftLeft) speed = 2.2
     }
-    // hovering a project in the work list sends the messenger running to its house
-    if (k.name === 'work' && state.workView === 'list' && state.hoverId) {
-      const idx = projects.findIndex((p) => p.id === state.hoverId)
-      if (idx >= 0 && w.auto !== idx) {
-        w.auto = idx
-        w.target = approach(idx)
-        w.open = -1
-      }
-    } else w.auto = null
-    if (w.auto !== null) speed = 3
     // on rails: past the hero, scroll position picks the point on the journey
     w.rail = false
     // once you click or steer in the hero you roam freely; leave the hero and it resets,
     // so scrolling back up always lands on the same spot
     if (want && inHero) w.free = true
     if (!inHero) w.free = false
-    if (w.auto === null && !want && !(inHero && w.free)) {
+    if (!want && !(inHero && w.free)) {
       const ci = chapterOf(k.name0)
       const a = STOPS_S[ci] ?? 0, b = STOPS_S[ci + 1] ?? a
       w.railS = inHero ? a : lerp(a, b, k.prog)
-      w.open = -1
       w.rail = true
     }
     let railed = false, railV = 0
@@ -967,8 +910,9 @@ export default function World() {
           // spin the planet (car and road with it) so the car shows its face: head-on to say goodbye,
           // a three-quarter view in the hero
           const lc = rig.root.parent ? rig.root.parent.worldToLocal(tmp.b.copy(camera.position)) : tmp.b.copy(camera.position)
+          lc.applyAxisAngle(UP, -w.spin) // ignore the opening turn, or the car would follow it
           const face = Math.atan2(lc.x - rig.root.position.x, lc.z - rig.root.position.z) + (inHero ? -0.7 : 0)
-          w.twist = (w.twist || 0) + Math.atan2(Math.sin(face - roadYaw), Math.cos(face - roadYaw)) * (1 - Math.pow(0.08, dt))
+          w.twist = (w.twist || 0) + Math.atan2(Math.sin(face - roadYaw), Math.cos(face - roadYaw)) * (1 - Math.pow(state.dead === 1 ? 0.001 : 0.08, dt))
         }
       }
       if (k.name !== 'contact' && !inHero) w.twist = (w.twist || 0) * Math.pow(0.08, dt)
@@ -983,8 +927,6 @@ export default function World() {
       const ang = Math.acos(clamp(tw.y, -1, 1))
       if (ang < (w.rail ? 0.006 : 0.018)) {
         w.target = null
-        if (w.open >= 0) window.dispatchEvent(new CustomEvent('plgk:open', { detail: projects[w.open].id }))
-        w.open = -1
       } else {
         want = tmp.v.set(tw.x, 0, tw.z).normalize()
         if (w.rail) speed = clamp(ang * R * 4, 0.5, 4.6)
@@ -1031,7 +973,7 @@ export default function World() {
         w.v *= 0.3
       }
     }
-    // slide around houses, trees, rocks (the road itself is kept clear, so rails skip this)
+    // slide around trees, rocks (the road itself is kept clear, so rails skip this)
     for (let it = 0; it < (w.rail ? 0 : 2); it++) {
       tmp.qi.copy(P.quaternion).invert()
       const c = tmp.c.copy(UP).applyQuaternion(tmp.qi)
@@ -1078,9 +1020,10 @@ export default function World() {
       rig.body.position.set(0, 0.035 + bump, 0.045)
       rig.body.rotation.x = 0
       rig.legL.rotation.x = rig.legR.rotation.x = -1.45
-      rig.armL.rotation.x = -1.1
+      // any further forward and the hands poke through the windscreen
+      rig.armL.rotation.x = -0.5
       rig.armL.rotation.z = -0.05
-      if (!waving) { rig.armR.rotation.x = -1.1; rig.armR.rotation.z = 0.05 }
+      if (!waving) { rig.armR.rotation.x = -0.5; rig.armR.rotation.z = 0.05 }
       else rig.armR.rotation.x = 0
     } else rig.body.position.x = rig.body.position.z = 0
 
@@ -1126,7 +1069,7 @@ export default function World() {
         w.dog.copy(goal).applyQuaternion(tmp.qi)
         if (height(w.dog) < WATER + 0.004) w.dog.copy(c)
       }
-      // slide around houses, trees and signposts like the messenger does
+      // slide around trees and signposts like the messenger does
       for (const o of OBST) {
         const dd = w.dog.dot(o.dir)
         if (dd <= o.cos) continue
@@ -1148,30 +1091,9 @@ export default function World() {
 
     // ---- sun from Vietnam time ----
     if (!w.sun || t - w.sunT > 30) { w.sun = sunAt(vnHour()); w.sunT = t }
-    sunRef.current.color.lerp(w.sun.color, 0.05)
-    sunRef.current.intensity = lerp(sunRef.current.intensity, w.sun.intensity, 0.05)
-    hemiRef.current.intensity = lerp(hemiRef.current.intensity, w.sun.night ? 0.55 : 1.05, 0.05)
-
-    // ---- nearest house ----
-    let near = -1, best = 0.3
-    SITES.forEach((d, i) => {
-      const a = Math.acos(clamp(c.dot(d), -1, 1))
-      if (a < best) { best = a; near = i }
-    })
-    if (near !== w.near) {
-      w.near = near
-      window.dispatchEvent(new CustomEvent('plgk:near', { detail: near }))
-    }
-    api.current.flags.forEach((fl, i) => fl && (fl.rotation.y = Math.sin(t * 3 + i) * 0.35 - 0.2))
-    api.current.labels.forEach((lb, i) => {
-      if (!lb) return
-      const on = i === near || (state.hoverId && projects[i].id === state.hoverId)
-      const sc = on ? 1.25 : 1
-      lb.scale.x += (0.64 * sc - lb.scale.x) * 0.15
-      lb.scale.y += (0.15 * sc - lb.scale.y) * 0.15
-      // project names only show in the Work chapter; elsewhere the planet is labelled by chapters
-      lb.visible = k.name === 'work'
-    })
+    sunRef.current.color.lerp(state.dead === 1 ? BOOT_SUN : w.sun.color, 0.05)
+    sunRef.current.intensity = lerp(sunRef.current.intensity, state.dead === 1 ? 3 : w.sun.intensity, 0.05) // always well lit on the loading screen
+    hemiRef.current.intensity = lerp(hemiRef.current.intensity, state.dead === 1 || !w.sun.night ? 1.05 : 0.55, 0.05)
 
     api.current.signs.forEach((sg, i) => {
       if (!sg) return
@@ -1181,33 +1103,35 @@ export default function World() {
       sg.scale.y += (0.15 * sc - sg.scale.y) * 0.12
       sg.material.opacity = on ? 1 : 0.6
       // the hero only shows its own chapter sign, so nothing peeks out behind the car
-      sg.visible = !inHero || on
+      sg.visible = (!inHero || on) && ip > 0.7
     })
 
     // click marker pulse
     const m = marker.current
     m.userData.t = (m.userData.t ?? 9) + dt
-    m.visible = !!w.target && w.open < 0
+    m.visible = !!w.target
     m.scale.setScalar(1 + Math.sin(m.userData.t * 6) * 0.15)
 
-    clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 })
+    clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 && ip === 1 })
 
     // atmosphere follows the hovered project colour
-    atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
+    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set('#ff6a2a') // embers while it is dead
+    else atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
 
     // ---- camera ----
-    if (state.introStart < 0 && state.intro > 0) state.introStart = t
-    const ip = state.introStart < 0 ? 0 : easeOut(Math.min(1, (t - state.introStart) / 2.8))
+    sunRef.current.position.set(-4, 9, 6).applyAxisAngle(UP, w.spin) // the light turns with the view, so the planet seems to spin
     if (!inHero && !state.dragging) w.autoYaw += dt * 0.05 * k.focus
     // back in the hero the slow orbit unwinds, so the opening view is always the same
     if (inHero) w.autoYaw += (Math.round(w.autoYaw / (Math.PI * 2)) * Math.PI * 2 - w.autoYaw) * (1 - Math.pow(0.02, dt))
     const portrait = size.width < size.height
     let d = k.d * (portrait ? (k.focus > 0.5 ? 1.7 : 1.25) : 1)
     if (k.name === 'work' && state.workView === 'orbit') d = 40
-    d = lerp(34, d, ip)
+    // from space the planet is a globe 0.24 of the short side in radius; it arrives from further out
+    const far = (R * size.height) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.24 * Math.min(size.width, size.height))
+    d = lerp(far * (1 + 1.4 * (1 - easeOut(Math.min(1, bt / 1.4)))), d, ip)
     state.zoom = 48 / d
-    const cy = yaw + (1 - ip) * 1.6 + state.pointer.x * 0.06
-    const ce = k.e + (1 - ip) * 0.35 - state.pointer.y * 0.04
+    const cy = yaw + w.spin + state.pointer.x * 0.06
+    const ce = k.e - state.pointer.y * 0.04
     const T = tmp.T.set(0, R + w.h + 0.24, 0).multiplyScalar(1 - k.focus)
     camera.position.set(T.x + Math.sin(cy) * Math.cos(ce) * d, T.y + Math.sin(ce) * d, T.z + Math.cos(cy) * Math.cos(ce) * d)
     camera.lookAt(T)
@@ -1230,11 +1154,6 @@ export default function World() {
         <mesh geometry={outlineGeo(planetGeo)} material={outlineMat(0.02)} />
         <mesh geometry={road} material={roadMat} onUpdate={() => { if (!roadMat.gradientMap) { roadMat.gradientMap = grad; roadMat.needsUpdate = true } }} />
         <primitive object={flora} />
-        {projects.map((p, i) => (
-          <group key={p.id} ref={(el) => (houses.current[i] = el)}>
-            <House p={p} i={i} dir={SITES[i]} api={api} />
-          </group>
-        ))}
         {chapters.map((c, i) => <Sign key={c.scene} i={i} api={api} />)}
         <mesh ref={marker} geometry={G.ring} visible={false}>
           <meshBasicMaterial color={CREAM} transparent opacity={0.9} depthWrite={false} />

@@ -35,7 +35,7 @@ float snoise(vec3 v){
   return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }`
 
-export const DEAD = { uMouse: { value: new THREE.Vector2(-999, -999) }, uR: { value: 0 }, uT: { value: 0 }, uDpr: { value: 1 } }
+export const DEAD = { uMouse: { value: new THREE.Vector2(-999, -999) }, uR: { value: 0 }, uT: { value: 0 }, uDpr: { value: 1 }, uHot: { value: 0 } }
 
 const maskGLSL = /* glsl */ `
 uniform vec2 uMouse; uniform float uR; uniform float uT; uniform float uDpr;
@@ -49,7 +49,7 @@ float deadInside(){
   return 1.0 - step(uR * (1.0 + wob), length(d));
 }`
 const deadGLSL = maskGLSL + /* glsl */ `
-varying vec3 vDeadP;
+varying vec3 vDeadP; uniform float uHot; // 1 on the loading screen: seams glow almost everywhere
 vec3 dHash(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
 // cell edge distance with noise-warped (ragged) borders
 float dCrack(vec3 x){
@@ -94,8 +94,8 @@ void deadApply(inout vec4 c){
 #ifdef DEAD_TERRAIN
   // cooled lava seams through the ground, hot only in places
   float cg = dCrack(p * 2.6);
-  float hotZone = smoothstep(0.55, 0.8, snoise(p * 0.8 + 3.0) * 0.5 + 0.5);
-  float seam = 1.0 - smoothstep(0.0, 0.035, cg);
+  float hotZone = smoothstep(0.55 - uHot * 0.4, 0.8 - uHot * 0.25, snoise(p * 0.8 + 3.0) * 0.5 + 0.5);
+  float seam = 1.0 - smoothstep(0.0, 0.035 + uHot * 0.03, cg);
   dead = mix(dead, vec3(0.05, 0.04, 0.035), seam * 0.8);
   dead += heat(0.55 + 0.25 * n2) * seam * hotZone * (1.0 - water) * 0.9;
 #endif
@@ -179,6 +179,19 @@ export default function Reveal({ root, hide }) {
     if (hide) for (const o of hide()) if (o && !o.userData.deadHidden) { hideInside(o); o.userData.deadHidden = true }
     const u = DEAD
     u.uT.value += dt
+    const planetPx = (R / camera.position.length()) * (size.height / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    if (state.dead > 0) {
+      // the loader: the whole planet is burnt, then the blob closes in on its centre and life comes back
+      gl.getDrawingBufferSize(tmp.buf)
+      const dpr = tmp.buf.x / size.width
+      tmp.hit.set(0, 0, 0).project(camera)
+      u.uDpr.value = dpr
+      u.uMouse.value.set((tmp.hit.x * 0.5 + 0.5) * tmp.buf.x, (tmp.hit.y * 0.5 + 0.5) * tmp.buf.y)
+      u.uHot.value = state.dead
+      u.uR.value = state.dead * planetPx * 1.6 * dpr
+      return
+    }
+    u.uHot.value = 0
     const on = state.reveal > 0.5
     tmp.ray.setFromCamera(pointer, camera)
     const over = on && !!tmp.ray.ray.intersectSphere(tmp.sph, tmp.hit)
@@ -188,7 +201,8 @@ export default function Reveal({ root, hide }) {
     tmp.m.set((pointer.x * 0.5 + 0.5) * tmp.buf.x, (pointer.y * 0.5 + 0.5) * tmp.buf.y)
     if (u.uMouse.value.x < -900) u.uMouse.value.copy(tmp.m)
     u.uMouse.value.lerp(tmp.m, 1 - Math.pow(0.0005, dt))
-    const target = over ? Math.min(size.width, size.height) * 0.2 * dpr : 0
+    // far-away chapters show a small planet: keep the blob a patch on it instead of swallowing it whole
+    const target = over ? Math.min(Math.min(size.width, size.height) * 0.2, planetPx * 0.45) * dpr : 0
     u.uR.value += (target - u.uR.value) * (1 - Math.pow(over ? 0.004 : 0.0005, dt))
   })
   return null

@@ -32,6 +32,55 @@ const ICONS = [
   <svg viewBox="0 0 64 64" key="5"><path d="M6 32c6-14 12-14 18 0s12 14 18 0 12-14 18 0" {...ink} strokeWidth="6" stroke="#ff5b2e" /><path d="M6 32c6-14 12-14 18 0s12 14 18 0 12-14 18 0" {...ink} /><circle cx="24" cy="32" r="4" fill="#15130e" /></svg>,
 ]
 
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+
+// How the line wanders in the free space between two stops:
+// [x (of width), y (of that space), loop direction?]
+const WANDER = [
+  [[0.72, 0.3]],
+  [[0.86, 0.5]],
+  [[0.3, 0.3], [0.12, 0.58]],
+  [[0.84, 0.2, 1]],
+  [[0.34, 0.22], [0.1, 0.52]],
+  [[0.7, 0.34], [0.9, 0.6]],
+  [[0.17, 0.2, -1]],
+]
+
+// Hobby's spline (METAFONT): the roundest smooth curve through a list of points,
+// leaving in direction a0 and arriving in direction a1 (radians).
+function roundPath(p, a0, a1) {
+  const n = p.length - 1
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
+  const D = [], C = []
+  for (let k = 0; k < n; k++) {
+    const x = p[k + 1][0] - p[k][0], y = p[k + 1][1] - p[k][1]
+    D.push(Math.hypot(x, y) || 1)
+    C.push(Math.atan2(y, x))
+  }
+  const psi = (k) => (k > 0 && k < n ? wrap(C[k] - C[k - 1]) : 0)
+  // tridiagonal system for the departure angles
+  const c = [0], r = [wrap(a0 - C[0])]
+  for (let k = 1; k < n; k++) {
+    const lo = 1 / D[k - 1], up = 1 / D[k]
+    const m = 2 * (lo + up) - lo * c[k - 1]
+    c.push(up / m)
+    r.push((-2 * psi(k) * lo - psi(k + 1) * up - lo * r[k - 1]) / m)
+  }
+  const th = []
+  th[n] = wrap(a1 - C[n - 1])
+  for (let k = n - 1; k >= 0; k--) th[k] = r[k] - c[k] * th[k + 1]
+  const rho = (a, b) =>
+    (2 + Math.SQRT2 * (Math.sin(a) - Math.sin(b) / 16) * (Math.sin(b) - Math.sin(a) / 16) * (Math.cos(a) - Math.cos(b))) /
+    (3 * (1 + 0.618034 * Math.cos(a) + 0.381966 * Math.cos(b)))
+  let d = '' // continues from p[0]
+  for (let k = 0; k < n; k++) {
+    const t = th[k], f = -psi(k + 1) - th[k + 1]
+    const u = D[k] * rho(t, f), v = D[k] * rho(f, t), o = C[k] + t, e = C[k] - f
+    d += ` C${p[k][0] + Math.cos(o) * u} ${p[k][1] + Math.sin(o) * u} ${p[k + 1][0] - Math.cos(e) * v} ${p[k + 1][1] - Math.sin(e) * v} ${p[k + 1][0]} ${p[k + 1][1]}`
+  }
+  return d
+}
+
 const STACK = ['React', 'Three.js', 'React Three Fiber', 'GLSL', 'Rapier', 'Node.js', 'WebSocket', 'Vite', 'TypeScript', 'GSAP', 'Blender', 'PostgreSQL']
 
 export default function Route({ items }) {
@@ -48,36 +97,40 @@ export default function Route({ items }) {
       const box = sec.current.getBoundingClientRect()
       const W = box.width, H = sec.current.scrollHeight
       svg.current.setAttribute('viewBox', `0 0 ${W} ${H}`)
-      const badges = [...sec.current.querySelectorAll('.rbadge')].map((b) => {
-        const r = b.getBoundingClientRect()
-        return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2]
-      })
-      // one calm S-curve between stops: vertical tangents, no loops
-      const end = sec.current.querySelector('.rend').getBoundingClientRect()
-      const stops = [...badges, [end.left - box.left + end.width / 2, end.top - box.top + end.height / 2]]
-      // the line comes out of a hole in the right edge, then sweeps from stop to stop with one loop in between (two26)
-      const S = [W - 14, Math.max(80, stops[0][1] - innerHeight * 0.55)]
-      hole.current.setAttribute('transform', `translate(${S[0]} ${S[1]})`)
-      let d = `M${S[0]} ${S[1]}`
-      // two26-style but calm: one long lazy sweep out to the side and back into each stop.
-      // No loops; every knot carries its own tangent so the whole line stays round.
-      const nz = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l] }
-      const knots = [[S, [-1, 0.3]]]
-      let prev = S
-      stops.forEach((B, i) => {
-        const A = prev
-        if (i === stops.length - 1) { knots.push([B, [0, 1]]); return }
-        const s = i % 2 === 0 ? -1 : 1
-        const E = [s < 0 ? W * 0.2 : W * 0.8, A[1] + (B[1] - A[1]) * 0.5]
-        knots.push([E, [-s * 0.5, 1]])
-        knots.push([B, [-s, 0.6]])
-        prev = B
-      })
-      for (let i = 0; i < knots.length - 1; i++) {
-        const [p, tp0] = knots[i], [q, tq0] = knots[i + 1]
-        const tp = nz(tp0), tq = nz(tq0), k = Math.hypot(q[0] - p[0], q[1] - p[1]) * 0.42
-        d += ` C${p[0] + tp[0] * k} ${p[1] + tp[1] * k} ${q[0] - tq[0] * k} ${q[1] - tq[1] * k} ${q[0]} ${q[1]}`
+      const at = (el) => {
+        const r = el.getBoundingClientRect()
+        return { x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, top: r.top - box.top, bottom: r.bottom - box.top }
       }
+      // the line drops straight through each badge, between the two words and behind the pill,
+      // so it never runs across the lettering; it only wanders in the space between stops
+      const stops = [...sec.current.querySelectorAll('.rnode')].map((n) => {
+        const b = at(n.querySelector('.rbadge')), h = at(n.querySelector('h3')), pill = at(n.querySelector('.rnode__pill'))
+        return { x: b.x, top: Math.min(h.top, b.top) - 16, bottom: pill.bottom + 16 }
+      })
+      const end = at(sec.current.querySelector('.rend'))
+      stops.push({ x: end.x, top: end.top - 16, bottom: end.y })
+      // it comes out of a hole in the right edge, below the chapter's words
+      const words = at(sec.current.querySelector('.chapter__line'))
+      const S = [W - 14, Math.max(80, Math.min(words.bottom + 30, stops[0].top - 150))]
+      hole.current.setAttribute('transform', `translate(${S[0]} ${S[1]})`)
+      const down = Math.PI / 2
+      let d = `M${S[0]} ${S[1]}`
+      let A = S
+      stops.forEach((B, i) => {
+        const h = B.top - A[1], pts = [A]
+        for (const [mx, my, dir] of WANDER[i % WANDER.length]) {
+          const x = mx * W, y = A[1] + my * h
+          // no room for a loop on a phone: a plain bend instead
+          if (!dir || W < 760) { pts.push([x, y]); continue }
+          // a tall loop: along the bottom, up the outer side, over the top, down the inner side
+          // and out across its own tail
+          const ry = Math.min(h * 0.4, W * 0.11), rx = ry * 0.55
+          for (const [u, v] of [[0, 1], [1, 0], [0, -1], [-1, 0], [0.45, 1.42]]) pts.push([clamp(x + u * rx * dir, 24, W - 24), y + v * ry])
+        }
+        pts.push([B.x, B.top])
+        d += roundPath(pts, i ? down : Math.PI * 0.95, down) + ` L${B.x} ${B.bottom}`
+        A = [B.x, B.bottom]
+      })
       ghost.current.setAttribute('d', d)
       line.current.setAttribute('d', d)
       L = line.current.getTotalLength()

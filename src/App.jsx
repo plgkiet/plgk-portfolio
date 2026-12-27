@@ -152,9 +152,9 @@ function Work() {
     return () => { cancelAnimationFrame(raf); removeEventListener('pointermove', move) }
   }, [])
 
-  const enter = (p) => { setHover(p); state.hovering = true; state.accent = p.accent; state.hoverId = p.id }
-  const leave = () => { setHover(null); state.hovering = false; state.hoverId = null }
-  // the planet (walk into a house) and the CRT section open projects through this event
+  const enter = (p) => { setHover(p); state.hovering = true; state.accent = p.accent }
+  const leave = () => { setHover(null); state.hovering = false }
+  // the CRT section opens projects through this event
   useEffect(() => {
     const f = (e) => { const p = projects.find((x) => x.id === e.detail); if (p) setDetail(p) }
     addEventListener('plgk:open', f)
@@ -278,6 +278,12 @@ function Letter() {
         el.classList.toggle('is-open', flap > 0.5)
         el.classList.toggle('is-out', out > 0.02)
         el.querySelector('.signature')?.style.setProperty('--draw', 1 - seg(p, 0.45, 0.85))
+        // the menu steps aside wherever the letter slides under it
+        const pr = el.querySelector('.env__paper').getBoundingClientRect()
+        document.querySelectorAll('.nav > *').forEach((n) => {
+          const b = n.getBoundingClientRect()
+          n.classList.toggle('is-under', rise > 0 && pr.top < b.bottom + 8 && pr.bottom > b.top - 8 && pr.left < b.right && pr.right > b.left)
+        })
       }
       raf = requestAnimationFrame(f)
     }
@@ -312,23 +318,6 @@ function Letter() {
         </div>
       </div>
     </div>
-  )
-}
-
-// Hero hint; turns into a door prompt when the messenger stands next to a project house.
-function NearPrompt() {
-  const [near, setNear] = useState(-1)
-  useEffect(() => {
-    const f = (e) => setNear(e.detail)
-    addEventListener('plgk:near', f)
-    return () => removeEventListener('plgk:near', f)
-  }, [])
-  const p = projects[near]
-  if (!p) return <span className="bc">[ CLICK TO WALK · WASD · DRAG TO LOOK ]</span>
-  return (
-    <button className="bc bc--near" style={{ '--c': p.accent }} onClick={() => dispatchEvent(new CustomEvent('plgk:open', { detail: p.id }))}>
-      [ {String(near + 1).padStart(2, '0')} · {p.title} — PRESS E TO ENTER ]
-    </button>
   )
 }
 
@@ -421,7 +410,7 @@ export default function App() {
             <span className="tr">[ 10.98° N / 106.65° E ]</span>
             <span className="bl">[ CREATIVE DEVELOPER ]<br />BINH DUONG, VN · <Clock /></span>
             <span className="br">[ SCROLL TO EXPLORE ]<i className="hero__line" /></span>
-            <NearPrompt />
+            <span className="bc">[ CLICK TO WALK · WASD · DRAG TO LOOK ]</span>
           </div>
           <h1 className="hero__title">
             <span className="line"><span>Crafting worlds</span></span>

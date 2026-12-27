@@ -7,6 +7,11 @@ import Sheet from './Sheet.jsx'
 import { state } from '../state.js'
 
 // Far star shell, slowly turning; drifts a little with scroll.
+// a star right beside the camera (seen from space on the loading screen) must stay a speck, not a square
+const capStar = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\tgl_PointSize = min(gl_PointSize, 4.0);')
+}
+
 function Stars() {
   const ref = useRef()
   const geo = useMemo(() => {
@@ -26,7 +31,7 @@ function Stars() {
   })
   return (
     <points ref={ref} geometry={geo}>
-      <pointsMaterial size={0.14} color="#d9cdb2" transparent opacity={0.7} sizeAttenuation depthWrite={false} />
+      <pointsMaterial size={0.14} color="#d9cdb2" transparent opacity={0.7} sizeAttenuation depthWrite={false} onBeforeCompile={capStar} />
     </points>
   )
 }

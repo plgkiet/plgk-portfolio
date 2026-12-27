@@ -3,10 +3,11 @@
 export const state = {
   intro: 0, // 0 → 1 once the loader is gone (camera dive)
   introStart: -1,
+  boot: 0, // 1 once the loader shows the planet (dead and turning, seen from space)
+  dead: 1, // how much of the planet is burnt: 1 while loading, 0 once it has come back to life
   pointer: { x: 0, y: 0 },
   accent: '#dfd2b6', // tint of the hovered project
   hovering: false,
-  hoverId: null, // project hovered in the work list → the messenger runs to its house
   velocity: 0, // scroll velocity from Lenis
   workView: 'list',
   camYaw: 0, // hero drag orbits the camera around the messenger
@@ -16,3 +17,6 @@ export const state = {
 }
 
 export const CREAM = '#dfd2b6'
+
+// seconds the dead planet turns on the loading screen before the dive
+export const BOOT_HOLD = 2.6
