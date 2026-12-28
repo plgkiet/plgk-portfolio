@@ -9,6 +9,7 @@ import { state, CREAM, BOOT_HOLD } from '../state.js'
 import { chapters, chapterOf } from '../story.js'
 import { ReelOrbit } from './Extras.jsx'
 import Reveal from './Reveal.jsx'
+import Crystals from './Crystals.jsx'
 
 /*
   A pocket planet (after messenger.abeto.co): a little messenger walks on a toon-shaded world.
@@ -744,6 +745,9 @@ export default function World() {
   const road = useMemo(buildRoad, [])
   const flora = useMemo(buildFlora, [])
   const clouds = useMemo(buildClouds, [])
+  const terrainMat = useMemo(() => toon('#ffffff', { vertexColors: true }), [])
+  const shell = useRef(), roadRef = useRef()
+  const whole = useMemo(() => [terrain, shell, roadRef], [])
 
   const walk = useRef({ dog: new THREE.Vector3(0.05, 1, 0.08).normalize(), dogV: 0, dogYaw: 0, dogPhase: 0, sun: null, sunT: 0, yaw: 0.5, v: 0, phase: 0, target: null, h: 0.035, autoYaw: 0 })
   const keys = useRef({})
@@ -824,7 +828,9 @@ export default function World() {
   }
 
   useFrame((st, rawDt) => {
-    state.sceneReady = true
+    // a few frames behind the dark first: shaders compile there, not while the shards are flying
+    walk.current.drawn = (walk.current.drawn || 0) + 1
+    if (walk.current.drawn > 4) state.sceneReady = true
     const dt = Math.min(rawDt, 1 / 20)
     const t = st.clock.elapsedTime
     const w = walk.current
@@ -848,6 +854,7 @@ export default function World() {
     w.spin = state.introStart < 0 ? -SPIN_OUT - SPIN * (BOOT_HOLD - bt) : w.spin0 * (1 - it0) * (1 - it0)
     state.dead = state.introStart < 0 ? 1 : 1 - smoothstep(it0, 0.05, 0.62)
     rig.root.scale.setScalar(smoothstep(it0, 0.3, 0.6) || 1e-4)
+    state.shards = Math.min(1, bt / (BOOT_HOLD * 0.82)) // the planet gathers from its shards (Crystals)
     if (api.current.dog) api.current.dog.root.visible = it0 > 0.6
     let k = readKey()
     state.section = k.name
@@ -1115,7 +1122,7 @@ export default function World() {
     clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 && ip === 1 })
 
     // atmosphere follows the hovered project colour
-    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set('#ff6a2a') // embers while it is dead
+    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set('#ff6a2a').multiplyScalar(smoothstep(state.shards, 0.45, 1)) // embers once the planet closes up
     else atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
 
     // ---- camera ----
@@ -1150,9 +1157,10 @@ export default function World() {
       <ReelOrbit />
       <Reveal root={planet} />
       <group ref={planet}>
-        <mesh ref={terrain} geometry={planetGeo} material={toon('#ffffff', { vertexColors: true })} />
-        <mesh geometry={outlineGeo(planetGeo)} material={outlineMat(0.02)} />
-        <mesh geometry={road} material={roadMat} onUpdate={() => { if (!roadMat.gradientMap) { roadMat.gradientMap = grad; roadMat.needsUpdate = true } }} />
+        <Crystals terrain={planetGeo} terrainMat={terrainMat} road={road} roadMat={roadMat} flora={flora} whole={whole} />
+        <mesh ref={terrain} geometry={planetGeo} material={terrainMat} />
+        <mesh ref={shell} geometry={outlineGeo(planetGeo)} material={outlineMat(0.02)} />
+        <mesh ref={roadRef} geometry={road} material={roadMat} onUpdate={() => { if (!roadMat.gradientMap) { roadMat.gradientMap = grad; roadMat.needsUpdate = true } }} />
         <primitive object={flora} />
         {chapters.map((c, i) => <Sign key={c.scene} i={i} api={api} />)}
         <mesh ref={marker} geometry={G.ring} visible={false}>

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { logoPath, LOGO_VB_W, LOGO_VB_H } from '../logo.js'
 import { state, BOOT_HOLD } from '../state.js'
 
-// The site's own planet is the loader. A light circles an empty orbit while the scene is built, then the
-// dark lifts and the planet is there, burnt out and turning. On the way in it comes back to life (World, Reveal).
+// A light circles an empty orbit while the scene is built, then the dark lifts and the burnt planet
+// gathers from crystals cut from itself (Crystals). On the way in it comes back to life (World, Reveal).
 export default function Loader({ onDone, onDrawn }) {
   const [phase, setPhase] = useState('build') // build → show → out → gone
   const num = useRef()

@@ -3,7 +3,8 @@
 export const state = {
   intro: 0, // 0 → 1 once the loader is gone (camera dive)
   introStart: -1,
-  boot: 0, // 1 once the loader shows the planet (dead and turning, seen from space)
+  boot: 0, // 1 once the loader lifts and the shards start to gather
+  shards: 0, // 0 → 1 while the planet's shards fly in and lock together
   dead: 1, // how much of the planet is burnt: 1 while loading, 0 once it has come back to life
   pointer: { x: 0, y: 0 },
   accent: '#dfd2b6', // tint of the hovered project
@@ -18,5 +19,5 @@ export const state = {
 
 export const CREAM = '#dfd2b6'
 
-// seconds the dead planet turns on the loading screen before the dive
-export const BOOT_HOLD = 2.6
+// seconds the planet takes to gather and turn on the loading screen before the dive
+export const BOOT_HOLD = 3.4

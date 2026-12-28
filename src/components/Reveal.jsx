@@ -188,7 +188,7 @@ export default function Reveal({ root, hide }) {
       u.uDpr.value = dpr
       u.uMouse.value.set((tmp.hit.x * 0.5 + 0.5) * tmp.buf.x, (tmp.hit.y * 0.5 + 0.5) * tmp.buf.y)
       u.uHot.value = state.dead
-      u.uR.value = state.dead * planetPx * 1.6 * dpr
+      u.uR.value = state.shards < 1 ? 1e5 : state.dead * planetPx * 1.6 * dpr // shards still out in space are burnt too
       return
     }
     u.uHot.value = 0
