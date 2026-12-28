@@ -6,7 +6,7 @@ export const chapters = [
   { scene: 'work', side: 'l', title: ['Nine', 'worlds'], line: 'Nine worlds, all built to be explored.', speech: "Hover a project name to take a peek!" },
   { scene: 'caps', side: 'l', title: ['The', 'road'], line: 'The road between those worlds is paved with skills.', speech: null },
   { scene: 'platforms', side: 'r', title: ['The', 'cities'], line: 'Further out are the big cities, where thousands of people work every day.', speech: 'Out there are some seriously big enterprise systems.' },
-  { scene: 'retro', side: 'l', title: ['The', 'archive'], line: 'Every world was recorded, and still plays on an old TV.', speech: null },
+  { scene: 'retro', side: 'l', title: ['The', 'archive'], line: 'Every world was recorded, and still plays on the iPad on my desk.', speech: null },
   { scene: 'graphic', side: 'l', title: ['The', 'sketches'], line: 'Between the trips, a few drawings happened.', speech: 'Kiet draws too. Have a look on Behance.' },
   { scene: 'contact', side: 'c', title: ['Your', 'letter'], line: 'The journey ends here. This letter is for you.', speech: 'Special delivery! Go on, open it.' },
 ]

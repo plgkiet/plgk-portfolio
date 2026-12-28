@@ -842,7 +842,7 @@ export default function World() {
       const rr = state.retro
       KEYS.retro.x = clamp(rr.x, -1.6, 1.6)
       KEYS.retro.y = clamp(-rr.y, -1.8, 1.8)
-      KEYS.retro.d = clamp(19 / Math.max(0.2, rr.h), 16, 50)
+      KEYS.retro.d = clamp(19 / Math.max(0.1, rr.h), 16, 130) // small while the iPad still lies on the desk
       KEYS.retro.e = 0.35
     }
     // ---- the opening ----

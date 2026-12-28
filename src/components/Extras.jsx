@@ -433,18 +433,65 @@ function doodleScript(W, H) {
   return S
 }
 
+function doodleSegment(x, sk, i) {
+  const a = sk.pts[i - 1], b = sk.pts[i], paint = sk.tool === 'paint'
+  x.globalCompositeOperation = 'source-over'
+  x.globalAlpha = paint ? 0.85 : 1
+  x.strokeStyle = paint ? '#d0583c' : '#f3ece0'
+  x.lineCap = x.lineJoin = 'round'
+  x.lineWidth = paint ? 9 : 2.6 + Math.sin(i * 0.4) * 0.6
+  x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke()
+}
+
+// the board's own drawing, finished: the stamp's picture until the visitor draws one
+export function defaultStampArt() {
+  const c = document.createElement('canvas')
+  c.width = 880; c.height = 385
+  const x = c.getContext('2d')
+  doodleScript(c.width, c.height).forEach((sk) => { for (let i = 1; i < sk.pts.length; i++) doodleSegment(x, sk, i) })
+  return stampArt(c)
+}
+
+// the drawing as stamp art: cropped to its ink and thickened, so it still reads at stamp size
+function stampArt(c) {
+  const k = 200 / c.width, w = 200, h = Math.max(1, Math.round(c.height * k))
+  const s = document.createElement('canvas')
+  s.width = w; s.height = h
+  const sx = s.getContext('2d', { willReadFrequently: true })
+  sx.drawImage(c, 0, 0, w, h)
+  const d = sx.getImageData(0, 0, w, h).data
+  let x0 = w, y0 = h, x1 = -1, y1 = -1
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+  }
+  if (x1 < 0) return null // nothing left on the board
+  // a lone dot should not be blown up to fill the stamp
+  const pw = Math.max(x1 - x0 + 7, 50), ph = Math.max(y1 - y0 + 7, 30)
+  const o = document.createElement('canvas'), z = 600 / Math.max(pw, ph)
+  o.width = pw * z; o.height = ph * z
+  const ox = o.getContext('2d')
+  const cx = (x0 + x1 + 1) / 2 - pw / 2, cy = (y0 + y1 + 1) / 2 - ph / 2
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    ox.drawImage(c, -cx * z + Math.cos(a) * 3, -cy * z + Math.sin(a) * 3, w * z, h * z)
+  }
+  return o.toDataURL('image/png')
+}
+
 export function Artboard() {
   const cv = useRef()
   const [tool, setTool] = useState(TOOLS[0])
   const [tc, setTc] = useState('00:00:00:00')
   const st = useRef({ down: false, last: null, w: 6, t0: 0, touched: false, auto: false })
   const pen = useRef()
+  const replay = useRef(() => {})
 
   // when the board comes into view untouched, it draws something by itself
   useEffect(() => {
     const c = cv.current
     let raf, played = false
     const play = () => {
+      cancelAnimationFrame(raf)
       const r = c.getBoundingClientRect()
       const script = doodleScript(r.width, r.height)
       const x = c.getContext('2d')
@@ -455,13 +502,8 @@ export function Artboard() {
         if (st.current.touched) { st.current.auto = false; pen.current && (pen.current.style.opacity = 0); return }
         for (let n = 0; n < 3 && si < script.length; n++) {
           const sk = script[si]
-          const a = sk.pts[pi - 1], b = sk.pts[pi]
-          x.globalCompositeOperation = 'source-over'
-          x.globalAlpha = sk.tool === 'paint' ? 0.85 : 1
-          x.strokeStyle = sk.tool === 'paint' ? '#d0583c' : '#f3ece0'
-          x.lineCap = x.lineJoin = 'round'
-          x.lineWidth = sk.tool === 'paint' ? 9 : 2.6 + Math.sin(pi * 0.4) * 0.6
-          x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke()
+          const b = sk.pts[pi]
+          doodleSegment(x, sk, pi)
           if (pen.current) { pen.current.style.opacity = 1; pen.current.style.transform = `translate(${b[0]}px, ${b[1]}px)` }
           pi++
           if (pi >= sk.pts.length) { si++; pi = 1; break }
@@ -469,12 +511,13 @@ export function Artboard() {
         if (si < script.length) raf = requestAnimationFrame(step)
         else {
           st.current.auto = false
+          // nothing to hand over: this same drawing is already the stamp's default picture
           pen.current && (pen.current.style.opacity = 0)
-          dispatchEvent(new CustomEvent('plgk:doodle', { detail: c.toDataURL('image/png') }))
         }
       }
       raf = requestAnimationFrame(step)
     }
+    replay.current = () => { played = true; st.current.touched = false; play() }
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !played && !st.current.touched) { played = true; setTimeout(play, 400) }
     }, { threshold: 0.5 })
@@ -545,15 +588,19 @@ export function Artboard() {
     if (!st.current.down) return
     st.current.down = false
     // hand the drawing to the envelope stamp
-    dispatchEvent(new CustomEvent('plgk:doodle', { detail: cv.current.toDataURL('image/png') }))
+    dispatchEvent(new CustomEvent('plgk:doodle', { detail: stampArt(cv.current) }))
   }
   const clear = () => {
     const c = cv.current
+    st.current.touched = true // stops the demo if it is still drawing
     c.getContext('2d').clearRect(0, 0, c.width, c.height)
     st.current.t0 = 0
     setTc('00:00:00:00')
     dispatchEvent(new CustomEvent('plgk:doodle', { detail: null }))
   }
+
+  // back to the board's own drawing, which is also the stamp's default picture
+  const reset = () => { clear(); replay.current() }
 
   return (
     <div className="art">
@@ -565,12 +612,15 @@ export function Artboard() {
             <b>{t.key}</b>{t.label}
           </button>
         ))}
+        <div className="art__acts">
+          <button onClick={clear}>Clear</button>
+          <button onClick={reset}>Reset</button>
+        </div>
       </div>
       <div className="art__board">
         <div className="art__hud mono">
           <span>Artboard 1 · 1920 × 1080 · RGB</span>
           <span>{tc}</span>
-          <button onClick={clear}>Clear artboard</button>
         </div>
         <i className="art__pen" ref={pen} aria-hidden />
         <canvas ref={cv} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-cursor="Draw" />

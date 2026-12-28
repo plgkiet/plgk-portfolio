@@ -4,9 +4,9 @@ import { Chapter } from './Story.jsx'
 import { state } from '../state.js'
 
 /*
-  The archive on an old CRT (after arcmarumo.com/work/remyshoots): curved glass, scanlines,
-  RGB fringing, black & white until you focus a channel. The set powers on when it scrolls in;
-  the tick bar fills with scroll.
+  The archive, on an iPad on a desk (src/desk.js). Scroll first flies the camera from the desk into
+  the iPad, then flips through the channels. The screen itself keeps its CRT look (after
+  arcmarumo.com/work/remyshoots): curved glass, scanlines, RGB fringing; the tick bar fills with scroll.
 */
 
 function useClock() {
@@ -21,6 +21,7 @@ function useClock() {
 }
 
 const TICKS = 96
+const ZOOM = 1.7 // screens of scroll spent flying from the desk into the iPad
 
 // Barrel-distortion displacement map for feDisplacementMap (R = x shift, G = y shift).
 // Output pixel p samples the source at c + (p - c)(1 + K r²): the centre bulges, edges bow and squeeze.
@@ -63,6 +64,7 @@ export default function Retro() {
   const bar = useRef()
   const view = useRef()
   const track = useRef()
+  const deskCv = useRef()
   const [on, setOn] = useState(false)
   const [bw, setBw] = useState(false)
   const [ch, setCh] = useState(0)
@@ -71,20 +73,56 @@ export default function Retro() {
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setOn(true), { threshold: 0.2 })
     io.observe(sec.current.querySelector('.crt'))
-    let raf, last = -1
+    let raf, last = -1, desk = null, live = false, dead = false, asked = 0
+    const pin = sec.current.querySelector('.retro__pin')
+    const stage = sec.current.querySelector('.retro__stage')
+    const crt = sec.current.querySelector('.crt')
+    const glass = sec.current.querySelector('.crt__screen')
+    // layout box of the screen inside the stage; offsets ignore the transform we put on it
+    const box = () => ({ w: crt.offsetWidth, h: crt.offsetHeight, cx: crt.offsetLeft + crt.offsetWidth / 2, cy: crt.offsetTop + crt.offsetHeight / 2, sw: stage.clientWidth, sh: stage.clientHeight })
+    const build = async () => {
+      try {
+        const { createDesk, quadMatrix } = await import('../desk.js')
+        if (dead) return
+        desk = createDesk(deskCv.current)
+        desk.quad = quadMatrix
+        await desk.ready(box())
+        if (dead) return
+        live = true
+        stage.classList.add('has-desk')
+      } catch (e) {
+        console.warn('desk unavailable, showing the plain screen', e) // the section still works without it
+      }
+    }
     const f = () => {
-      const pin = sec.current.querySelector('.retro__pin')
       const r = pin.getBoundingClientRect()
-      const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)))
+      // the opening has the GPU to itself; the desk is built once the planet has landed
+      if (!asked && state.intro === 1 && state.introStart >= 0) { asked = 1; setTimeout(() => (window.requestIdleCallback || setTimeout)(build), 3500) }
+      const zoomLen = ZOOM * innerHeight
+      const p = Math.min(1, Math.max(0, (-r.top - zoomLen) / (r.height - innerHeight - zoomLen)))
+      const near = r.top < innerHeight && r.bottom > 0
+      let at = null
+      if (live && near) {
+        const z = Math.min(1, Math.max(0, -r.top / zoomLen))
+        const b = box()
+        at = desk.update(z, state.pointer.x, state.pointer.y, b)
+        const ox = b.cx - b.w / 2, oy = b.cy - b.h / 2
+        const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const [x, y] = at(u, v); return [x - ox, y - oy] })
+        glass.style.transform = z === 1 ? 'none' : desk.quad(b.w, b.h, q)
+        stage.style.setProperty('--dock', z)
+        stage.classList.toggle('is-docked', z > 0.98)
+      }
       const max = Math.max(0, track.current.scrollWidth - view.current.clientWidth)
       const shift = p * max
       track.current.style.transform = `translate3d(${-shift}px, 0, 0)`
       bar.current?.style.setProperty('--n', Math.round(p * TICKS))
       // the planet lives in channel 00: it sits inside the glass and slides out with the strip
       const vb = view.current.getBoundingClientRect()
+      const sr = stage.getBoundingClientRect()
+      const [px, py] = at ? at(0.3, 0.5) : [vb.left + vb.width * 0.3 - sr.left, vb.top + vb.height / 2 - sr.top]
       state.retro = {
-        x: (vb.left + vb.width * 0.3 - shift - innerWidth / 2) / (innerWidth / 2),
-        y: (vb.top + vb.height / 2 - innerHeight / 2) / (innerHeight / 2),
+        x: (px + sr.left - shift - innerWidth / 2) / (innerWidth / 2),
+        y: (py + sr.top - innerHeight / 2) / (innerHeight / 2),
         h: vb.height / innerHeight,
       }
       const c = Math.round(p * projects.length)
@@ -92,7 +130,7 @@ export default function Retro() {
       raf = requestAnimationFrame(f)
     }
     f()
-    return () => { io.disconnect(); cancelAnimationFrame(raf); state.retro = null }
+    return () => { io.disconnect(); cancelAnimationFrame(raf); state.retro = null; dead = true; desk?.dispose() }
   }, [])
 
   const open = (p) => dispatchEvent(new CustomEvent('plgk:open', { detail: p.id }))
@@ -102,8 +140,9 @@ export default function Retro() {
     <section className={`retro ${on ? 'is-on' : ''} ${bw ? 'is-bw' : ''}`} data-scene="retro" ref={sec}>
       <CrtFilter />
       <Chapter scene="retro" />
-      <div className="retro__pin" style={{ height: `${100 + projects.length * 45}vh` }}>
+      <div className="retro__pin" style={{ height: `${100 + ZOOM * 100 + projects.length * 45}vh` }}>
         <div className="retro__stage">
+          <canvas className="desk" ref={deskCv} aria-hidden />
           <div className="crt">
             <div className="crt__screen">
               <div className="crt__content">

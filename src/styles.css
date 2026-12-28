@@ -648,12 +648,6 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
 
 .art { max-width: 1200px; margin-left: auto; margin-right: auto; border: 1px solid var(--line); border-radius: 18px; }
 .art__note { margin: 4px 0 12px; color: var(--muted); font-family: var(--f-body, inherit); text-transform: none; font-size: 14px; line-height: 1.4; letter-spacing: 0; }
-/* stamp on the envelope front */
-.stamp { position: absolute; right: 6%; top: 10%; width: 84px; aspect-ratio: 4 / 5; display: grid; place-items: center; padding: 6px; background: var(--cream); color: #15130e; transform: rotate(4deg);
-  outline: 4px dotted var(--bg); outline-offset: -2px; box-shadow: 0 6px 14px rgba(0,0,0,.25); z-index: 2; }
-.stamp b { font: 900 20px/0.9 var(--f-display); text-align: center; }
-.stamp img { width: 100%; height: 100%; object-fit: contain; background: #15130e; }
-.stamp small { position: absolute; bottom: -20px; left: 50%; translate: -50% 0; white-space: nowrap; font-size: 9px; color: var(--muted); }
 
 /* ---------- CRT set: the monitor itself (thick rounded bezel, deep inner shadow) ---------- */
 .crt__screen { border-radius: 64px / 56px; box-shadow: 0 0 0 100vmax var(--bg), inset 0 0 0 3px #26241f, inset 0 0 60px 20px rgba(0,0,0,.95), inset 0 0 220px rgba(0,0,0,.8); }
@@ -693,10 +687,6 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
 
 .reel__stage { background: transparent !important; }
 
-/* stamp sits on top of the flap, lower right corner, and leaves with the envelope */
-.letter .stamp { top: auto; bottom: 12%; right: 5%; z-index: 4; opacity: calc(1 - var(--out, 0) * 1.4); }
-.letter.is-open .stamp { opacity: 0; transition: opacity .2s; }
-
 /* ---------- envelope, cleaner ---------- */
 .env__back { background: linear-gradient(180deg, #8f8269, #b3a585); border-radius: 10px; }
 .env__front, .env__flap { border-radius: 10px; }
@@ -712,12 +702,35 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
 /* the paper stays blank while tucked in; the words show once it rises */
 .env__paper > * { opacity: clamp(0, calc(var(--rise, 0) * 2 - 0.6), 1); transition: opacity .2s; }
 .env__paper { box-shadow: 0 -6px 24px rgba(0,0,0,.18); }
-/* postage stamp */
-.letter .stamp { width: 92px; padding: 7px; background: #f4eee2; color: #15130e; rotate: 3deg; transform: none;
-  -webkit-mask: radial-gradient(circle at 4px 4px, transparent 3px, #000 3.5px) -4px -4px / 10px 10px; mask: radial-gradient(circle at 4px 4px, transparent 3px, #000 3.5px) -4px -4px / 10px 10px;
-  box-shadow: none; border: none; outline: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.25)); }
-.letter .stamp::after { content: ''; position: absolute; left: -46px; top: 14px; width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid #8f2f2299; box-shadow: inset 0 0 0 5px transparent, inset 0 0 0 6.5px #8f2f2266; pointer-events: none; }
-.letter .stamp small { display: none; }
+/* postage stamp: flies in and sticks itself to the letter's lower right corner, then the postmark lands */
+.letter .env__paper { overflow: visible; }
+.stamp { position: absolute; right: 5%; bottom: 6%; width: clamp(112px, 21%, 176px); rotate: 4deg; pointer-events: none; }
+.stamp svg { display: block; overflow: visible; opacity: 0; }
+.stamp text { font: 700 9px var(--f-mono); letter-spacing: .06em; fill: #15130e; }
+.stamp__body { width: 100%; filter: drop-shadow(0 1px 1.5px rgba(21,19,14,.35)); transition: opacity .2s; }
+.stamp__mark { position: absolute; left: -34%; top: -16%; width: 108%; rotate: -13deg; mix-blend-mode: multiply; }
+.stamp__mark circle, .stamp__mark path { fill: none; stroke: #a5382a; stroke-width: 1.6; }
+.stamp .stamp__mark text { fill: #a5382a; font-size: 9px; }
+.stamp .stamp__mark textPath { font-size: 8px; }
+.is-stamped .stamp__body { animation: stamp-stick .75s both; }
+.is-stamped .stamp__mark { animation: stamp-mark .32s cubic-bezier(.5,0,.9,.4) .95s both; }
+.is-stamped .env__paper { animation: stamp-thud .3s ease-out 1.24s; }
+/* narrow letter: smaller and lower, so the postmark clears the email button */
+@media (max-width: 760px) { .stamp { width: 100px; bottom: 4%; } .stamp__mark { top: 6%; } }
+@keyframes stamp-stick {
+  0% { opacity: 0; transform: translate(70%, -120%) rotate(38deg) scale(1.7); filter: drop-shadow(0 40px 24px rgba(21,19,14,.25)); animation-timing-function: cubic-bezier(.3,0,.3,1); }
+  25% { opacity: 1; }
+  62% { opacity: 1; transform: translate(0, -9%) rotate(-5deg) scale(1.18); filter: drop-shadow(0 16px 12px rgba(21,19,14,.3)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+  82% { transform: scale(.965); filter: drop-shadow(0 0 1px rgba(21,19,14,.4)); }
+  100% { opacity: 1; transform: none; filter: drop-shadow(0 1px 1.5px rgba(21,19,14,.35)); }
+}
+@keyframes stamp-mark { from { opacity: 0; transform: scale(1.7); } to { opacity: .85; transform: none; } }
+@keyframes stamp-thud { 35% { translate: 0 3px; rotate: .35deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .is-stamped .stamp__body, .is-stamped .stamp__mark { animation: stamp-fade .3s both; }
+  .is-stamped .env__paper { animation: none; }
+}
+@keyframes stamp-fade { to { opacity: 1; } }
 
 /* hero type: wide display for the first line, a soft serif italic for 'browser' */
 .hero__title { font-size: clamp(42px, 5.2vw, 96px) !important; letter-spacing: -0.035em; line-height: 0.88 !important; }
@@ -770,3 +783,32 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
   .crt__copy h2 { font-size: 34px !important; }
 }
 
+
+/* ---------- the desk: a 3D scene around the archive's screen (src/desk.js) ---------- */
+.desk { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+.has-desk .desk { visibility: visible; }
+.retro__stage .crt { position: relative; z-index: 1; }
+/* the room dims as you lean in; on the way there the desk sits in the open starry page */
+.has-desk::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: var(--dock, 0);
+  background: linear-gradient(180deg, rgba(14,13,11,.82), transparent 20%), radial-gradient(90% 90% at 50% 52%, transparent 45%, rgba(14,13,11,.72)); }
+.has-desk .crt { z-index: 2; }
+.has-desk .crt__screen { transform-origin: 0 0; border-radius: 5% / 6.45% !important; box-shadow: inset 0 0 60px 20px rgba(0,0,0,.95), inset 0 0 220px rgba(0,0,0,.8); }
+/* links on the screen wait until you are actually in front of it */
+.has-desk:not(.is-docked) .crt__screen { pointer-events: none; }
+@media (max-width: 760px) { .has-desk .crt__screen { border-radius: 6.67% / 5% !important; } }
+
+/* artboard: clear (empty board) and reset (the board's own drawing again) */
+.art__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.art__tools .art__acts button { justify-content: center; }
+.art__tools .art__acts button:hover { border-color: var(--ink); }
+.art__tools .art__acts button:active { background: rgba(243,236,224,0.06); }
+@media (max-width: 760px) {
+  /* leaves room for the iPad's bezel on both sides */
+  .crt { width: calc(100vw - 44px) !important; }
+  .crt__live .crt__copy { bottom: 15% !important; }
+  /* every tool in reach without sideways scrolling */
+  .art__tools { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+  .art__note, .art__acts { grid-column: 1 / -1; }
+  .art__tools > button { padding: 10px; gap: 8px; }
+  .art__hint { display: none; }
+}

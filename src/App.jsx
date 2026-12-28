@@ -7,7 +7,7 @@ import WorkOrbit from './components/WorkOrbit.jsx'
 import Route from './components/Route.jsx'
 import Retro from './components/Retro.jsx'
 import { Chapter, Speech, ChapterRail } from './components/Story.jsx'
-import { Zoom, Timeline, Parade, Artboard } from './components/Extras.jsx'
+import { Zoom, Timeline, Parade, Artboard, defaultStampArt } from './components/Extras.jsx'
 import { projects, platforms, graphic, links } from './data/projects.js'
 import { logoPath, LOGO_VB_W, LOGO_VB_H } from './logo.js'
 import { state } from './state.js'
@@ -245,19 +245,50 @@ function Signature({ manual = false }) {
 }
 
 // Final chapter: the envelope opens as you scroll and the letter slides out (pinned stage).
-// the doodle from the artboard becomes the stamp on your letter
-function Stamp() {
-  const [src, setSrc] = useState(null)
+// The stamp sticks itself to the letter once it is out, then gets postmarked.
+// The doodle from the artboard is its picture; without one it shows the board's own drawing.
+const STAMP_W = 176, STAMP_H = 132
+const stampEdge = (() => {
+  const r = 3.4, nx = 16, ny = 12, sx = STAMP_W / nx, sy = STAMP_H / ny
+  let d = 'M0 0'
+  // one perforation centred in every step, biting inwards
+  const side = (n, dx, dy) => {
+    const L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, g = L / 2 - r
+    for (let i = 0; i < n; i++) d += `l${ux * g} ${uy * g}a${r} ${r} 0 0 0 ${ux * 2 * r} ${uy * 2 * r}l${ux * g} ${uy * g}`
+  }
+  side(nx, sx, 0); side(ny, 0, sy); side(nx, -sx, 0); side(ny, 0, -sy)
+  return d + 'z'
+})()
+
+function Stamp({ date }) {
+  const [own] = useState(defaultStampArt)
+  const [drawn, setDrawn] = useState(null)
   useEffect(() => {
-    const f = (e) => setSrc(e.detail)
+    const f = (e) => setDrawn(e.detail)
     addEventListener('plgk:doodle', f)
     return () => removeEventListener('plgk:doodle', f)
   }, [])
   return (
-    <span className={`stamp ${src ? 'is-set' : ''}`}>
-      {src ? <img src={src} alt="Your doodle" /> : <b>PLGK<br />2026</b>}
-      <small className="mono">{src ? 'Drawn by you' : 'Draw one ↑'}</small>
-    </span>
+    <div className="stamp" role="img" aria-label={drawn ? 'Postage stamp with your doodle' : 'Planet PLGK postage stamp'}>
+      <svg className="stamp__body" viewBox={`0 0 ${STAMP_W} ${STAMP_H}`} aria-hidden>
+        <defs><clipPath id="stamp-pic"><rect x="11" y="11" width="154" height="94" /></clipPath></defs>
+        <path d={stampEdge} fill="#fffaf0" />
+        <rect x="11" y="11" width="154" height="94" fill="#1b1a16" />
+        <g clipPath="url(#stamp-pic)">
+          <image href={drawn || own} x="15" y="14" width="146" height="88" preserveAspectRatio="xMidYMid meet" />
+        </g>
+        <text x="11" y="119">PLANET PLGK</text>
+        <text x="165" y="119" textAnchor="end">{date.slice(-4)}</text>
+      </svg>
+      <svg className="stamp__mark" viewBox="0 0 190 90" aria-hidden>
+        <defs><path id="stamp-ring" d="M45 45m-31 0a31 31 0 1 1 62 0a31 31 0 1 1-62 0" /></defs>
+        <circle cx="45" cy="45" r="42" /><circle cx="45" cy="45" r="26" />
+        <text><textPath href="#stamp-ring" textLength="188">BINH DUONG · PLANET PLGK · </textPath></text>
+        <text x="45" y="43" textAnchor="middle">{date.slice(0, -5)}</text>
+        <text x="45" y="54" textAnchor="middle">{date.slice(-4)}</text>
+        {[24, 35, 46, 57, 68].map((y) => <path key={y} d={`M92 ${y}q12-7 24 0t24 0t24 0t24 0`} />)}
+      </svg>
+    </div>
   )
 }
 
@@ -277,6 +308,9 @@ function Letter() {
         el.style.setProperty('--out', out)
         el.classList.toggle('is-open', flap > 0.5)
         el.classList.toggle('is-out', out > 0.02)
+        // a gap between the two thresholds, so it never flickers on and off
+        if (out > 0.85) el.classList.add('is-stamped')
+        else if (out < 0.6) el.classList.remove('is-stamped')
         el.querySelector('.signature')?.style.setProperty('--draw', 1 - seg(p, 0.45, 0.85))
         // the menu steps aside wherever the letter slides under it
         const pr = el.querySelector('.env__paper').getBoundingClientRect()
@@ -308,12 +342,12 @@ function Letter() {
               <a href={`mailto:${links.email}`}>{links.email}</a>
             </div>
             <div className="env__sign"><Signature manual /></div>
+            <Stamp date={date} />
           </div>
           <div className="env__front">
             <span className="mono">To: you · From: PLGK · Planet PLGK</span>
           </div>
           <div className="env__flap" />
-          <Stamp />
           <div className="env__seal"><Mark /></div>
         </div>
       </div>
