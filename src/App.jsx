@@ -107,10 +107,10 @@ function useTheme() {
 function ThemeSwitch({ theme, flip }) {
   const dead = theme === 'dead'
   return (
-    <button className="tswitch mono" role="switch" aria-checked={dead} aria-label="Dead world" onClick={flip}>
-      <span className={dead ? '' : 'is-on'}>Alive</span>
+    <button className="tswitch mono" role="switch" aria-checked={dead} aria-label="Underworld" onClick={flip}>
+      <span className={dead ? '' : 'is-on'}>Overworld</span>
       <i aria-hidden><b /></i>
-      <span className={dead ? 'is-on' : ''}>Dead</span>
+      <span className={dead ? 'is-on' : ''}>Underworld</span>
     </button>
   )
 }
@@ -548,6 +548,7 @@ export default function App() {
 
         <section className="about" id="about" data-scene="about">
           <Chapter scene="about" />
+          <div className="panel">
           <span className="mono" data-reveal>[ 01 — ABOUT ]</span>
           <SplitWords text="I'm plgk, a coder who turns the browser into a playground. Shooters, drift racers, horror games, concerts and 3D towers: I build it all with React and Three.js, then bring the same care to enterprise platforms for IoT, smart buildings and smart cities." />
           <div className="stats">
@@ -557,6 +558,7 @@ export default function App() {
                 <span className="mono">{l}</span>
               </div>
             ))}
+          </div>
           </div>
           <Timeline />
         </section>

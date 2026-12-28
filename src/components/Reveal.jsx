@@ -207,6 +207,18 @@ export function deadify(m, terrain = false, hide = false) {
   return m
 }
 
+// A finger has no hover: on touch screens the other world shows only while you press and hold the planet.
+const finger = { on: false, t: 0, x: 0, y: 0 }
+const noHover = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches
+if (noHover) {
+  const at = (e) => { finger.x = (e.clientX / innerWidth) * 2 - 1; finger.y = 1 - (e.clientY / innerHeight) * 2 }
+  const lift = () => { finger.on = false }
+  addEventListener('pointerdown', (e) => { at(e); finger.on = true; finger.t = performance.now() })
+  addEventListener('pointermove', at)
+  addEventListener('pointerup', lift)
+  addEventListener('pointercancel', lift) // the page took over: it is a scroll
+}
+
 // drives the blob: follows the cursor, grows in over the planet, shrinks away elsewhere
 const R = 3
 // `mat`: the terrain material. A new one means the planet was rebuilt (hot reload), so its materials need patching again
@@ -265,13 +277,15 @@ export default function Reveal({ root, mat, hide }) {
       if (tmp.wipe === 1) { u.uBase.value = want; u.uR.value = 0; tmp.wipe = 0 }
       return
     }
-    const on = state.reveal > 0.5
-    tmp.ray.setFromCamera(pointer, camera)
+    const pt = noHover ? finger : pointer
+    const on = state.reveal > 0.5 && (!noHover || (finger.on && performance.now() - finger.t > 180))
+    if (noHover && on && u.uR.value < 2) u.uMouse.value.x = -999 // grow from under the finger
+    tmp.ray.setFromCamera(tmp.m.set(pt.x, pt.y), camera)
     const over = on && !!tmp.ray.ray.intersectSphere(tmp.sph, tmp.hit)
     gl.getDrawingBufferSize(tmp.buf)
     const dpr = tmp.buf.x / size.width
     u.uDpr.value = dpr
-    tmp.m.set((pointer.x * 0.5 + 0.5) * tmp.buf.x, (pointer.y * 0.5 + 0.5) * tmp.buf.y)
+    tmp.m.set((pt.x * 0.5 + 0.5) * tmp.buf.x, (pt.y * 0.5 + 0.5) * tmp.buf.y)
     if (u.uMouse.value.x < -900) u.uMouse.value.copy(tmp.m)
     u.uMouse.value.lerp(tmp.m, 1 - Math.pow(0.0005, dt))
     // far-away chapters show a small planet: keep the blob a patch on it instead of swallowing it whole

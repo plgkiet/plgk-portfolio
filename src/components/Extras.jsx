@@ -309,7 +309,7 @@ function Walker({ sign = 'PLGK', paint = '#d0583c', delay = 0 }) {
       {/* sign board, slightly tilted, letters painted */}
       <g transform="rotate(-6 120 180)">
         <rect x="22" y="130" width="196" height="104" {...stroke} filter="url(#ink)" />
-        <text x="120" y="204" textAnchor="middle" className="walker__sign" fill={paint} filter="url(#paint)">{sign}</text>
+        <text x="120" y={sign.length > 5 ? 194 : 204} textAnchor="middle" className="walker__sign" style={sign.length > 5 ? { fontSize: 41 } : undefined} fill={paint} filter="url(#paint)">{sign}</text>
       </g>
       {/* hand over the board */}
       <path d="M140 110 C156 130 160 150 150 170 C146 176 140 176 138 170" {...stroke} filter="url(#ink)" />
@@ -380,7 +380,7 @@ function Reaper({ sign, paint, delay = 0 }) {
       {/* the board */}
       <g transform="rotate(5 120 190)">
         <path d="M22 142 L214 136 L218 234 L150 238 L142 228 L134 240 L24 236 Z" fill="#0b0a10" {...stroke} filter="url(#ink)" />
-        <text x="120" y="212" textAnchor="middle" className="walker__sign walker__sign--dead" fill={PINK} filter="url(#ink)">{sign}</text>
+        <text x="120" y={sign.length > 5 ? 200 : 212} textAnchor="middle" className="walker__sign walker__sign--dead" style={sign.length > 5 ? { fontSize: 54 } : undefined} fill={PINK} filter="url(#ink)">{sign}</text>
       </g>
       {/* finger bones over the edge */}
       <path d="M58 132 V152 M67 129 V154 M76 130 V151 M172 136 V156 M181 134 V158 M190 136 V155" {...stroke} strokeWidth="5" filter="url(#ink)" />
@@ -463,13 +463,13 @@ export function Parade({ dead }) {
           <BlackCat delay={-0.2} />
           <Reaper sign="Plgk" paint="#8a4488" />
           <Bones delay={-0.3} />
-          <Reaper sign="2026" paint="#4a6672" delay={-0.45} />
+          <Reaper sign="Portfolio" paint="#4a6672" delay={-0.45} />
           <Ghost />
         </> : <>
           <Cat delay={-0.2} />
           <Walker sign="PLGK" paint="#d0583c" />
           <Dog delay={-0.3} />
-          <Walker sign="2026" paint="#d8a24a" delay={-0.45} />
+          <Walker sign="PORTFOLIO" paint="#d8a24a" delay={-0.45} />
           <Cat delay={-0.6} />
         </>}
       </div>

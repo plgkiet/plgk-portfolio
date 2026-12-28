@@ -130,7 +130,7 @@ export function GroveTree({ stand }) {
   const pos = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => () => { geo.dispose(); faceGeo.dispose(); faceMat.dispose(); mats.bark.dispose(); mats.line.dispose(); mats.grad.dispose(); discMat.dispose() }, [geo, faceGeo, faceMat, mats, discMat])
 
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera, size }) => {
     const g = state.grove, a = g ? g.a : 0, t = clock.elapsedTime
     // drawn once behind the loading dark so nothing has to compile when you scroll here
     root.current.visible = a > 0.001 || !state.boot
@@ -146,7 +146,7 @@ export function GroveTree({ stand }) {
     faceMat.color.set('#ffb8f4').multiplyScalar(wake * (0.86 + 0.14 * Math.sin(t * 7) * Math.sin(t * 2.3)))
     moon.current.quaternion.copy(camera.quaternion)
     disc.uO.value = (1 - state.dead) * smoothstep(a, 0.6, 1) * smoothstep(p, 0.0, 0.16)
-    moon.current.position.set(3.2, -1.2 + 2.1 * smoothstep(p, 0, 0.7), -5)
+    moon.current.position.set(size.width < size.height ? 1.9 : 3.2, -1.2 + 2.1 * smoothstep(p, 0, 0.7), -5)
     crows.current.forEach((c, i) => {
       if (!c) return
       const s = smoothstep(G * 1.16, sitting[i].b + 0.14, sitting[i].b + 0.24)

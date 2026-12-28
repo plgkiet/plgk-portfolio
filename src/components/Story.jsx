@@ -57,10 +57,14 @@ export function Chapter({ scene }) {
 // Speech bubble pinned over the 3D messenger's head (after the dialogue in messenger.abeto.co).
 // the messenger is behind a solid panel: don't float his bubble over it
 const PANELS = '.platforms__table, .graphic__list, .art, .reel__stage, .parade, .env'
+// on phones the text runs right across the planet, so his bubble also waits for it to pass
+const TEXT = `${PANELS}, .panel, .work__list, .sec-head, .chapter__title, .chapter__line, .marquee`
 function hidden(p) {
-  const el = document.elementFromPoint(p.x, p.y + 30)
-  return !!el?.closest(PANELS)
+  const at = (y, sel) => !!document.elementFromPoint(p.x, y)?.closest(sel)
+  if (innerWidth > 760) return at(p.y + 30, PANELS)
+  return [-90, -45, 0, 45].some((dy) => at(p.y + dy, TEXT))
 }
+const touch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none)').matches
 
 export function Speech() {
   const box = useRef()
@@ -91,7 +95,7 @@ export function Speech() {
     f()
     return () => cancelAnimationFrame(raf)
   }, [])
-  const text = chapters[chapterOf(scene)]?.speech || ''
+  const text = chapters[chapterOf(scene)]?.[touch ? 'touch' : 'speech'] || chapters[chapterOf(scene)]?.speech || ''
   const typed = useTyped(text, true, 22)
   return (
     <div className="speech" ref={box} aria-live="polite">

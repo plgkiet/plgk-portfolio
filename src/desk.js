@@ -339,14 +339,37 @@ const coffeeTex = () => paint(512, 512, (x, w) => {
   const c = w / 2, g = x.createRadialGradient(c, c, 20, c, c, c)
   g.addColorStop(0, pick('#b87a45', '#3a1546')); g.addColorStop(0.8, pick('#8a4f26', '#220c2c')); g.addColorStop(1, pick('#4a2510', '#0c0510'))
   x.fillStyle = g; x.fillRect(0, 0, w, w)
-  // latte art: the logo poured in milk, with a soft edge where it bleeds into the crema
-  x.strokeStyle = pick('rgba(240,220,188,.5)', 'rgba(240,140,230,.4)'); x.lineWidth = 9; x.beginPath(); x.arc(c, c, 218, 0, 7); x.stroke()
-  const k = 350 / LOGO_VB_W, art = new Path2D(logoPath)
-  x.translate(c - 175, c - (LOGO_VB_H * k) / 2); x.scale(k, k)
-  x.lineJoin = 'round'
-  x.shadowColor = pick('#e9c79a', '#d04fd0'); x.shadowBlur = 14
-  x.strokeStyle = x.fillStyle = pick('#f6e6cb', '#ffc6f6'); x.lineWidth = 2.6
-  x.stroke(art); x.fill(art, 'evenodd')
+  const milk = pick('#fbf1de', '#ffc6f6'), crema = pick('#a8652f', '#2c0f37')
+  x.strokeStyle = pick('rgba(226,170,110,.55)', 'rgba(240,140,230,.4)'); x.lineWidth = 9; x.beginPath(); x.arc(c, c, 218, 0, 7); x.stroke()
+  x.lineJoin = x.lineCap = 'round'
+  if (dead) {
+    // a skull poured in milk, its outline rippling out through the crema (same bone as the wax seal)
+    const bone = new Path2D('M60 30C41 30 31 42 31 57C31 66 35 71 41 74C43 76 43 79 43 82C43 87 46 89 50 89H70C74 89 77 87 77 82C77 79 77 76 79 74C85 71 89 66 89 57C89 42 79 30 60 30Z')
+    const gaps = new Path2D('M39 56C43 51 52 53 55 60C54 68 44 70 40 65C38 62 38 59 39 56ZM81 56C82 59 82 62 80 65C76 70 66 68 65 60C68 53 77 51 81 56ZM60 66L65 75H61L60 73L59 75H55ZM50 80H52.5V89H50ZM58.7 80H61.3V89H58.7ZM67.5 80H70V89H67.5Z')
+    x.translate(c, c + 4); x.scale(4.7, 4.7); x.translate(-60, -59.5)
+    ;[[17, 0.28], [13, 0], [9, 0.55], [5, 0]].forEach(([w, a]) => { x.lineWidth = w; x.strokeStyle = a ? `rgba(224,120,216,${a})` : crema; x.stroke(bone) })
+    x.shadowColor = '#d04fd0'; x.shadowBlur = 14; x.fillStyle = milk; x.fill(bone)
+    x.shadowBlur = 0; x.fillStyle = crema; x.fill(gaps)
+    return
+  }
+  // a tulip: leaves of milk folded into each other, a heart on top, then the jug pulled back through them
+  const heart = (y0, y1, w, dip) => { // from the notch at y0 to the tip at y1
+    const h = y1 - y0
+    x.beginPath(); x.moveTo(c, y0 + dip)
+    x.bezierCurveTo(c + w * 0.2, y0 - h * 0.16, c + w, y0 - h * 0.06, c + w, y0 + h * 0.36)
+    x.bezierCurveTo(c + w, y0 + h * 0.68, c + w * 0.34, y0 + h * 0.84, c, y1)
+    x.bezierCurveTo(c - w * 0.34, y0 + h * 0.84, c - w, y0 + h * 0.68, c - w, y0 + h * 0.36)
+    x.bezierCurveTo(c - w, y0 - h * 0.06, c - w * 0.2, y0 - h * 0.16, c, y0 + dip)
+    x.closePath()
+  }
+  x.shadowColor = '#d9a066'
+  ;[[150, 186, 1], [160, 174, 0], [166, 166, 1], [178, 150, 0], [184, 143, 1], [204, 116, 0], [212, 106, 1]].forEach(([y, w, m]) => {
+    heart(y, 442, w, 46); x.shadowBlur = m ? 7 : 0; x.fillStyle = m ? milk : crema; x.fill()
+  })
+  x.shadowBlur = 0
+  heart(92, 288, 88, 26); x.fillStyle = crema; x.fill()
+  x.shadowBlur = 7; heart(106, 268, 70, 24); x.fillStyle = milk; x.fill(); x.shadowBlur = 0
+  x.strokeStyle = crema; x.lineWidth = 5; x.beginPath(); x.moveTo(c, 262); x.quadraticCurveTo(c + 5, 350, c - 2, 452); x.stroke()
 })
 const leafTex = () => paint(512, 512, (x, w, h) => {
   const X = (a) => (a / 1.8 + 0.5) * w, Y = (b) => h - ((b + 0.65) / 1.85) * h
@@ -552,9 +575,10 @@ export function createDesk(canvas, haunted = false) {
   const cup = new THREE.Group(); scene.add(cup)
   {
     const lathe = (pts) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 64)
-    const glaze = std({ color: pick('#d9c8a8', '#3d3150'), roughness: 0.28, side: THREE.DoubleSide })
+    const glaze = std({ color: pick('#ebe6dc', '#3d3150'), roughness: 0.2, side: THREE.DoubleSide })
     put(cup, lathe([[0, 0.03], [0.55, 0.03], [0.62, 0.08], [1.0, 0.16], [1.12, 0.22], [1.14, 0.2], [1.02, 0.11], [0.6, 0], [0, 0]]), glaze)
     put(cup, lathe([[0, 0.09], [0.42, 0.09], [0.56, 0.2], [0.7, 0.5], [0.76, 0.86], [0.775, 0.88], [0.75, 0.89], [0.72, 0.86], [0.66, 0.5], [0.5, 0.24], [0, 0.2]]), glaze)
+    if (!dead) put(cup, new THREE.TorusGeometry(0.535, 0.016, 10, 64).rotateX(Math.PI / 2), M.red, 0, 0.17, 0) // a red line round the foot
     const top = put(cup, face(1.42, 1.42, 0.7), std({ map: coffeeTex(), roughness: 0.35 }), 0, 0.78, 0)
     top.castShadow = false; top.rotation.y = 0.45 // the cup is turned, the logo still faces you
     // both ends stop inside the wall's thickness, so nothing pokes through into the coffee
@@ -727,8 +751,6 @@ export function createDesk(canvas, haunted = false) {
     put(photo, new THREE.CylinderGeometry(0.21, 0.21, 0.15, 36), metal, -0.85, 1.43, 0)
     put(photo, slab(0.12, 0.34, 0.03, 0.02, 0.005), M.dark, -0.85, 1.505, 0)
     put(photo, slab(0.4, 0.34, 0.05, 0.03, 0.01), M.black, -0.1, 1.355, -0.08)
-    const mark = paint(256, 128, (x) => logo(x, 128, 64, 230, '#2a282b'))
-    put(photo, face(0.42, 0.21, 0.01), new THREE.MeshStandardMaterial({ map: mark, transparent: true, roughness: 0.6 }), -0.46, 1.364, 0.14).castShadow = false
     // windows on the front
     ;[[-0.85, 0.36], [0.72, 0.42]].forEach(([x, w]) => {
       put(photo, new THREE.BoxGeometry(w, 0.21, 0.04), M.black, x, 1.17, 0.36)

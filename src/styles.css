@@ -170,7 +170,7 @@ section { position: relative; padding: 18vh var(--gutter); }
 
 /* ---------- About ---------- */
 .about { min-height: 100vh; }
-.about > .mono { color: var(--muted); }
+.about > .mono, .about .panel > .mono { color: var(--muted); }
 .about__lead { max-width: min(1180px, 52vw); text-shadow: 0 2px 30px rgba(14,13,11,.9); margin: 5vh 0 12vh; font-size: clamp(26px, 3.6vw, 58px); line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; }
 .about__lead span { transition: opacity 0.2s; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
@@ -928,3 +928,74 @@ html { transition: background-color 1.4s var(--ease); }
 @media (max-width: 760px) { [data-theme='dead'] .env__front { padding-bottom: 9%; } [data-theme='dead'] .env__front > .mono { font-size: 9px; max-width: 78%; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .env__spider { animation: none; } }
 @media (max-width: 760px) { [data-theme='dead'] .env__paper > span.mono { max-width: 66%; } }
+
+
+/* ---------- phones ----------
+   The planet fills the screen behind the text here, so everything you read sits on the same dark glass
+   or on a soft veil, and nothing runs under the bar at the top. */
+.panel { display: contents; }
+@media (max-width: 760px) {
+  .nav { mix-blend-mode: normal; padding: 14px var(--gutter) 30px; pointer-events: none; background: linear-gradient(to bottom, var(--bg) 35%, color-mix(in srgb, var(--bg) 78%, transparent) 62%, transparent); }
+  .nav > * { pointer-events: auto; }
+  .tswitch { padding: 14px 0; }
+
+  .hero { height: 100svh; }
+  .hero__hud .tl { top: 84px; }
+  .hero__hud .br { font-size: 0; }
+  .hero__hud .bl { font-size: 10px; }
+
+  /* chapter covers */
+  .chapter::before { content: ''; position: absolute; inset: 12% calc(var(--gutter) * -1); z-index: -2; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 78%, transparent) 30% 70%, transparent); }
+  .chapter__line { background: none; padding: 0; min-height: 5.1em; }
+  .retro > .chapter { padding-left: var(--gutter); padding-right: var(--gutter); }
+  .retro > .chapter::before { inset-inline: 0; }
+
+  /* one glass card per block of text */
+  .panel, .platforms__table, .graphic__list, .work__list, .sec-head { background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(10px) saturate(.8); backdrop-filter: blur(10px) saturate(.8); border: 1px solid var(--line); border-radius: 18px; }
+  .panel { display: block; padding: 24px 18px; }
+  .about__lead { max-width: none; margin: 18px 0 32px; font-size: 25px; line-height: 1.16; text-shadow: none; }
+  .stats { row-gap: 8px; }
+  .stat { align-content: start; padding: 22px 12px 0 0; }
+  .stat b { font-size: 50px; }
+  .sec-head { position: relative; z-index: 2; padding: 22px 18px; margin-bottom: 12px; }
+  .sec-head h2 { font-size: 12vw; text-shadow: none; }
+  .work__list, .platforms__table, .graphic__list { padding: 0 18px; }
+  .work__list { overflow: hidden; }
+  .work__list > :last-child, .platforms__table > :last-child, .graphic__list > :last-child { border-bottom: 0; }
+  .work__head { padding: 20px 0; gap: 10px; grid-template-columns: 28px 1fr 26px; }
+  .work__title { font-size: 25px; line-height: 1; }
+  .work__body-inner { grid-template-columns: 38px 1fr; }
+  .work__body-inner p { font-size: 16px; }
+  .glink { font-size: 21px; padding: 22px 0; gap: 16px; }
+
+  /* featured worlds */
+  .reel__head, .reel__foot { left: calc(var(--gutter) + 48px); right: calc(var(--gutter) + 48px); gap: 16px; font-size: 13px; }
+  .reel__foot { bottom: 48px; }
+  .reel__foot span { white-space: nowrap; }
+  .reel__foot span:first-child { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; margin: -.2em 0; }
+
+  /* the road */
+  .rnode h3 { font-size: 13vw; }
+
+  /* artboard: taller, and its labels on one line */
+  .art { margin-top: 6vh; padding: 18px; }
+  .art__board canvas { aspect-ratio: 4 / 3; }
+  .art__hud { font-size: 9px; padding: 9px 10px; white-space: nowrap; }
+
+  /* the last lines, clear of the grass */
+  .footer { margin-inline: calc(var(--gutter) * -1); margin-bottom: calc(var(--gutter) * -1); padding: 14vh var(--gutter) 28px; color: var(--ink); background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 90%, transparent) 48%); }
+  .route__end h3 { text-shadow: 0 0 10px var(--bg), 0 0 22px var(--bg), 0 0 34px var(--bg); }
+}
+/* the smallest screens: the letter keeps its links clear of the stamp */
+@media (max-width: 374px), (max-width: 760px) and (max-height: 640px) {
+  .env__cta { font-size: 29px; }
+  .env__paper p { font-size: 11.5px !important; line-height: 1.4 !important; margin-block: 6px !important; }
+  .env__links a { font-size: 9px !important; padding: 7px 9px !important; }
+  .env__sign { display: none; }
+  .stamp { width: 74px; }
+  .hero__title { font-size: 15.5vw !important; }
+}
+/* tablets: slides waiting off the side must not widen the page */
+@media (max-width: 1180px) { html, body { overflow-x: clip; } }
+@media (max-width: 374px) { .tswitch { font-size: 10.5px; gap: 7px; letter-spacing: 0; } }

@@ -1254,10 +1254,18 @@ export default function World() {
     api.current.signs.forEach((sg, i) => {
       if (!sg) return
       const on = chapterOf(k.name) === i
-      const sc = on ? 1.3 : 0.8
+      const tall = size.width < size.height, sc = on ? (tall ? 1 : 1.3) : 0.8
       sg.scale.x += (0.72 * sc - sg.scale.x) * 0.12
       sg.scale.y += (0.15 * sc - sg.scale.y) * 0.12
       sg.material.opacity = on ? 1 : 0.6
+      // on a phone the current sign slides along its post rather than run off the screen
+      let slide = 0
+      if (on && tall) {
+        const at = sg.getWorldPosition(tmp.a), far = at.distanceTo(camera.position)
+        const half = sg.scale.x / 2 / (far * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect), x = at.project(camera).x
+        if (Math.abs(x) < 1.1) slide = clamp((Math.max(0, x + half - 0.95) + Math.min(0, x - half + 0.95)) / (half * 2), -0.5, 0.5)
+      }
+      sg.center.x += (0.5 + slide - sg.center.x) * 0.2
       // the hero only shows its own chapter sign, so nothing peeks out behind the car
       sg.visible = (!inHero || on) && ip > 0.7 && ga < 0.3
     })
