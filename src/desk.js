@@ -602,24 +602,62 @@ export function createDesk(canvas, haunted = false) {
   put(letter, new THREE.CylinderGeometry(0.2, 0.215, 0.04, 40), std({ color: pick('#8f2f22', '#a0409a'), roughness: 0.35 }), 0, 0.07, 0.1)
   put(letter, face(0.38, 0.38, 0.19), std({ map: sealTex(), roughness: 0.35 }), 0, 0.092, 0.1).castShadow = false
 
-  // the messenger's red car, as a desk toy
+  // the red roadster from the planet, parked empty as a desk toy (same silhouette as World.jsx, front = +z)
   const car = new THREE.Group(); scene.add(car)
   {
-    put(car, slab(0.72, 1.34, 0.26, 0.16, 0.06), M.red, 0, 0.12, 0)
-    put(car, slab(0.6, 0.62, 0.05, 0.08, 0.02), std({ color: pick('#5a3322', '#24182f') }), 0, 0.36, 0.14)
-    put(car, slab(0.56, 0.16, 0.2, 0.05, 0.03), std({ color: pick('#8a5130', '#3c2a49') }), 0, 0.36, 0.42)
-    put(car, slab(0.6, 0.04, 0.24, 0.015, 0.01), M.cream, 0, 0.36, -0.2)
-    ;[[-0.35, -0.4], [0.35, -0.4], [-0.35, 0.42], [0.35, 0.42]].forEach(([x, z]) => {
-      const t = put(car, new THREE.CylinderGeometry(0.16, 0.16, 0.13, 24), M.black, x, 0.16, z); t.rotation.z = Math.PI / 2
-      const c = put(car, new THREE.CylinderGeometry(0.08, 0.08, 0.14, 20), M.cream, x, 0.16, z); c.rotation.z = Math.PI / 2
-    })
-    ;[-0.22, 0.22].forEach((x) => { const l = put(car, new THREE.SphereGeometry(0.07, 16, 12), M.cream, x, 0.27, -0.65); l.scale.z = 0.5 })
-    put(car, slab(0.34, 0.3, 0.3, 0.05, 0.03), std({ color: pick('#e0a878', '#8a80ac') }), 0, 0.42, 0.16)
-    put(car, slab(0.38, 0.34, 0.12, 0.06, 0.03), std({ color: pick('#28323a', '#1d1526') }), 0, 0.7, 0.16)
-    if (dead) {
-      ;[-1, 1].forEach((k) => { const h = put(car, new THREE.ConeGeometry(0.05, 0.24, 12), M.white, k * 0.13, 0.91, 0.16); h.rotation.z = -k * 0.35 })
-      ;[-0.08, 0.08].forEach((x) => put(car, new THREE.BoxGeometry(0.05, 0.07, 0.02), glow('#ff8df2'), x, 0.6, 0.005))
+    const toy = new THREE.Group(); car.add(toy)
+    toy.scale.setScalar(2.1); toy.rotation.y = Math.PI
+    // a side silhouette drawn in (z, y), given a width and soft edges
+    const side = (width, draw, bevel = 0.009) => {
+      const p = new THREE.Shape(); draw(p)
+      return new THREE.ExtrudeGeometry(p, { depth: width, curveSegments: 20, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4 })
+        .translate(0, 0, -width / 2).rotateY(-Math.PI / 2)
     }
+    const disc = (r, w) => new THREE.CylinderGeometry(r, r, w, 32).rotateZ(Math.PI / 2)
+    const bar = (r, w) => new THREE.CapsuleGeometry(r, w, 6, 14).rotateZ(Math.PI / 2)
+    const leather = std({ color: pick('#8a5130', '#3c2a49'), roughness: 0.55 })
+    const carpet = std({ color: pick('#4a2a1c', '#1d1428'), roughness: 0.9 })
+    const lamp = dead ? glow('#ff8df2') : M.white
+    put(toy, side(0.25, (p) => {
+      p.moveTo(-0.3, 0.085); p.lineTo(-0.268, 0.06)
+      p.absarc(-0.2, 0.06, 0.068, Math.PI, 0, true)
+      p.lineTo(0.132, 0.06)
+      p.absarc(0.2, 0.06, 0.068, Math.PI, 0, true)
+      p.lineTo(0.3, 0.085)
+      p.quadraticCurveTo(0.31, 0.142, 0.28, 0.142); p.lineTo(-0.28, 0.142); p.quadraticCurveTo(-0.31, 0.142, -0.3, 0.085)
+    }), M.red)
+    put(toy, side(0.225, (p) => { p.moveTo(0.12, 0.14); p.lineTo(0.12, 0.194); p.quadraticCurveTo(0.285, 0.194, 0.298, 0.14) }), M.red)
+    put(toy, side(0.225, (p) => { p.moveTo(-0.2, 0.14); p.lineTo(-0.2, 0.19); p.quadraticCurveTo(-0.29, 0.188, -0.298, 0.14) }), M.red)
+    ;[-1, 1].forEach((k) => {
+      // doors dip in the middle
+      put(toy, side(0.012, (p) => {
+        p.moveTo(-0.205, 0.14); p.lineTo(-0.205, 0.19)
+        p.quadraticCurveTo(-0.14, 0.168, -0.05, 0.168); p.quadraticCurveTo(0.07, 0.168, 0.125, 0.194); p.lineTo(0.125, 0.14)
+      }, 0.007), M.red, k * 0.118)
+      put(toy, new THREE.BoxGeometry(0.012, 0.012, 0.24), M.steel, k * 0.14, 0.078, 0)
+      // two bucket seats
+      put(toy, slab(0.088, 0.1, 0.03, 0.02, 0.01), leather, k * 0.051, 0.148, -0.045)
+      const back = put(toy, slab(0.088, 0.032, 0.085, 0.014, 0.01), leather, k * 0.051, 0.15, -0.108); back.rotation.x = -0.16
+      put(toy, new THREE.CylinderGeometry(0.027, 0.022, 0.03, 28).rotateX(Math.PI / 2), M.steel, k * 0.088, 0.148, 0.3)
+      put(toy, new THREE.SphereGeometry(0.021, 24, 16).scale(1, 1, 0.5), lamp, k * 0.088, 0.148, 0.315).castShadow = false
+      put(toy, new THREE.CylinderGeometry(0.013, 0.013, 0.012, 20).rotateX(Math.PI / 2), glow(pick('#ff5a3c', '#ff8df2')), k * 0.1, 0.125, -0.31).castShadow = false
+      const post = put(toy, new THREE.CylinderGeometry(0.005, 0.005, 0.074, 10).translate(0, 0.037, 0), M.steel, k * 0.106, 0.19, 0.118); post.rotation.x = -0.35
+      ;[-0.2, 0.2].forEach((z) => {
+        put(toy, side(0.044, (p) => { p.absarc(0, 0, 0.08, 0, Math.PI, false); p.absarc(0, 0, 0.064, Math.PI, 0, true) }, 0.004), M.red, k * 0.128, 0.06, z)
+        put(toy, disc(0.055, 0.044), M.black, k * 0.128, 0.055, z)
+        put(toy, disc(0.034, 0.049), M.cream, k * 0.128, 0.055, z)
+        put(toy, disc(0.012, 0.055), M.red, k * 0.128, 0.055, z)
+      })
+    })
+    put(toy, slab(0.214, 0.31, 0.006, 0.02, 0.002), carpet, 0, 0.148, -0.04)
+    const pane = put(toy, new THREE.BoxGeometry(0.206, 0.064, 0.004).translate(0, 0.034, 0), std({ color: pick('#cfe3ea', '#b79be0'), transparent: true, opacity: 0.32, roughness: 0.08 }), 0, 0.19, 0.118)
+    pane.rotation.x = -0.35; pane.castShadow = false
+    put(toy, bar(0.0055, 0.212), M.steel, 0, 0.19 + 0.0695, 0.118 - 0.0253)
+    const wheel = put(toy, new THREE.TorusGeometry(0.026, 0.0045, 10, 32), M.black, 0.051, 0.196, 0.066); wheel.rotation.x = 0.5
+    put(toy, new THREE.BoxGeometry(0.048, 0.006, 0.004), M.steel, 0.051, 0.196, 0.066).rotation.x = 0.5
+    ;[-1, 1].forEach((k) => put(toy, bar(0.012, 0.24), M.steel, 0, 0.085, k * 0.312))
+    put(toy, slab(0.1, 0.016, 0.034, 0.006, 0.003), M.black, 0, 0.112, 0.304)
+    ;[-2, -1, 0, 1, 2].forEach((n) => put(toy, new THREE.BoxGeometry(0.005, 0.03, 0.006), M.steel, n * 0.018, 0.129, 0.313))
   }
 
   // earbuds case
@@ -778,6 +816,10 @@ export function createDesk(canvas, haunted = false) {
   const TOP = 0.13
   let ratio = 0, X = 2, Z = 1.55
   const place = (o, x, z, ry = 0) => { o.position.x = x; o.position.z = z; o.rotation.y = ry }
+  // the car sits in the gap between the plant, the notebook and the laptop; a portrait view crops that side,
+  // so there it parks by the coffee
+  let portrait = false
+  const parkCar = () => (portrait ? place(car, X + 0.86, -Z - 0.38, 0.75) : place(car, -X - 2.15, -Z - 1.55, -1.25))
   function shape(r) {
     dead = haunted // both desks may be alive at once
     ratio = r
@@ -795,7 +837,7 @@ export function createDesk(canvas, haunted = false) {
     place(book, -X - 1.95, -0.1, 0.13)
     pencil.position.set(-X - 1.75, 0.25, 0.5); pencil.rotation.set(Math.PI / 2, 0, 0.75, 'YXZ'); pencil.rotation.y = 0.55
     place(letter, -X - 1.2, Z + 0.95, -0.2)
-    place(car, X + 0.85, -Z + 0.0 - 0.55, 0.75)
+    parkCar()
     place(buds, X + 1.35, 2.6, 0.3)
     place(plant, -X - 2.85, -Z - 2.6, pick(0, 0.25))
     place(candles, -X - 4.35, -Z - 1.35)
@@ -819,6 +861,7 @@ export function createDesk(canvas, haunted = false) {
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
     const D1 = sh / unit / (2 * half)
     const wide = sw / sh
+    if (portrait !== wide < 1) { portrait = wide < 1; parkCar(); gl.shadowMap.needsUpdate = true }
     const D0 = Math.max(10.5 / wide, 8.2) / (2 * half) * (wide < 1 ? 0.72 : 1.4)
     const k = z * z * (3 - 2 * z)
     // the tilt resolves a little before the push-in ends, so the landing is square on

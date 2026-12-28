@@ -190,7 +190,8 @@ section { position: relative; padding: 18vh var(--gutter); }
 }
 .work__idx, .work__kind, .work__year { color: var(--muted); }
 .work__title {
-  font-size: clamp(30px, 5.4vw, 92px); font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -0.02em; line-height: 0.95;
+  /* line-height leaves room for stacked Vietnamese accents when a title wraps */
+  font-size: clamp(24px, min(3.2vw, 6.4vh), 58px); font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -0.02em; line-height: 1.15;
   transition: transform 0.7s var(--ease), color 0.4s;
 }
 .work__row:hover .work__title { transform: translateX(24px); color: var(--accent); }
@@ -244,9 +245,9 @@ section { position: relative; padding: 18vh var(--gutter); }
 
 /* ---------- Platforms ---------- */
 .platforms__table { border-top: 1px solid var(--line); }
-.prow { display: grid; grid-template-columns: 60px 1.2fr 1.4fr 1fr; gap: 16px; align-items: baseline; padding: 22px 0; border-bottom: 1px solid var(--line); transition: padding 0.5s var(--ease), background 0.3s; }
+.prow { display: grid; grid-template-columns: 60px 1.3fr 1.3fr 1fr; gap: 16px; align-items: baseline; padding: clamp(14px, 2.2vh, 20px) 0; border-bottom: 1px solid var(--line); transition: padding 0.5s var(--ease), background 0.3s; }
 .prow:hover { padding-left: 16px; background: color-mix(in srgb, var(--cream) 6%, transparent); }
-.prow b { font-size: clamp(20px, 2.2vw, 32px); font-weight: 700; font-stretch: 115%; text-transform: uppercase; letter-spacing: -0.01em; }
+.prow b { font-size: clamp(17px, min(1.6vw, 3.2vh), 28px); line-height: 1.2; font-weight: 700; font-stretch: 115%; text-transform: uppercase; letter-spacing: -0.01em; }
 .prow span { color: var(--muted); }
 .prow .mono:last-child { text-align: right; }
 @media (max-width: 760px) { .prow { grid-template-columns: 30px 1fr; } .prow > :nth-child(n + 3) { grid-column: 2; text-align: left !important; } }
@@ -964,7 +965,7 @@ html { transition: background-color 1.4s var(--ease); }
   .work__list { overflow: hidden; }
   .work__list > :last-child, .platforms__table > :last-child, .graphic__list > :last-child { border-bottom: 0; }
   .work__head { padding: 20px 0; gap: 10px; grid-template-columns: 28px 1fr 26px; }
-  .work__title { font-size: 25px; line-height: 1; }
+  .work__title { font-size: clamp(18px, 5.6vw, 25px); }
   .work__body-inner { grid-template-columns: 38px 1fr; }
   .work__body-inner p { font-size: 16px; }
   .glink { font-size: 21px; padding: 22px 0; gap: 16px; }
