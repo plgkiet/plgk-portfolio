@@ -1155,7 +1155,7 @@ export default function World() {
   return (
     <>
       <ReelOrbit />
-      <Reveal root={planet} />
+      <Reveal root={planet} mat={terrainMat} />
       <group ref={planet}>
         <Crystals terrain={planetGeo} terrainMat={terrainMat} road={road} roadMat={roadMat} flora={flora} whole={whole} />
         <mesh ref={terrain} geometry={planetGeo} material={terrainMat} />

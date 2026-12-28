@@ -269,7 +269,7 @@ function Stamp({ date }) {
     return () => removeEventListener('plgk:doodle', f)
   }, [])
   return (
-    <div className="stamp" role="img" aria-label={drawn ? 'Postage stamp with your doodle' : 'Planet PLGK postage stamp'}>
+    <div className="stamp" role="img" aria-label={drawn ? 'Postage stamp with your doodle' : 'PLGK Portfolio postage stamp'}>
       <svg className="stamp__body" viewBox={`0 0 ${STAMP_W} ${STAMP_H}`} aria-hidden>
         <defs><clipPath id="stamp-pic"><rect x="11" y="11" width="154" height="94" /></clipPath></defs>
         <path d={stampEdge} fill="#fffaf0" />
@@ -277,13 +277,13 @@ function Stamp({ date }) {
         <g clipPath="url(#stamp-pic)">
           <image href={drawn || own} x="15" y="14" width="146" height="88" preserveAspectRatio="xMidYMid meet" />
         </g>
-        <text x="11" y="119">PLANET PLGK</text>
+        <text x="11" y="119">PLGK PORTFOLIO</text>
         <text x="165" y="119" textAnchor="end">{date.slice(-4)}</text>
       </svg>
       <svg className="stamp__mark" viewBox="0 0 190 90" aria-hidden>
         <defs><path id="stamp-ring" d="M45 45m-31 0a31 31 0 1 1 62 0a31 31 0 1 1-62 0" /></defs>
         <circle cx="45" cy="45" r="42" /><circle cx="45" cy="45" r="26" />
-        <text><textPath href="#stamp-ring" textLength="188">BINH DUONG · PLANET PLGK · </textPath></text>
+        <text><textPath href="#stamp-ring" textLength="188">BINH DUONG · PLGK PORTFOLIO · </textPath></text>
         <text x="45" y="43" textAnchor="middle">{date.slice(0, -5)}</text>
         <text x="45" y="54" textAnchor="middle">{date.slice(-4)}</text>
         {[24, 35, 46, 57, 68].map((y) => <path key={y} d={`M92 ${y}q12-7 24 0t24 0t24 0t24 0`} />)}
@@ -345,7 +345,7 @@ function Letter() {
             <Stamp date={date} />
           </div>
           <div className="env__front">
-            <span className="mono">To: you · From: PLGK · Planet PLGK</span>
+            <span className="mono">To: you · From: PLGK · PLGK Portfolio</span>
           </div>
           <div className="env__flap" />
           <div className="env__seal"><Mark /></div>
@@ -440,7 +440,7 @@ export default function App() {
       <main>
         <section className="hero" id="top" data-scene="hero" data-cursor="Walk">
           <div className="hero__hud mono">
-            <span className="tl">[ CHAPTER 01 — PLANET PLGK ]<br />PHAM LE GIA KIET</span>
+            <span className="tl">[ CHAPTER 01 — PLGK PORTFOLIO ]<br />PHAM LE GIA KIET</span>
             <span className="tr">[ 10.98° N / 106.65° E ]</span>
             <span className="bl">[ CREATIVE DEVELOPER ]<br />BINH DUONG, VN · <Clock /></span>
             <span className="br">[ SCROLL TO EXPLORE ]<i className="hero__line" /></span>
@@ -464,7 +464,7 @@ export default function App() {
           <div className="marquee__row marquee__row--small mono">
             <div className="marquee__track marquee__track--rev">
               {[0, 1].map((k) => (
-                <span key={k}>{['Planet PLGK', 'Binh Duong, VN', 'Creative developer', 'Available 2026', 'React · Three.js', 'Built in the browser'].map((t) => <span key={t}>{t}<i>·</i></span>)}</span>
+                <span key={k}>{['PLGK Portfolio', 'Binh Duong, VN', 'Creative developer', 'Available 2026', 'React · Three.js', 'Built in the browser'].map((t) => <span key={t}>{t}<i>·</i></span>)}</span>
               ))}
             </div>
           </div>

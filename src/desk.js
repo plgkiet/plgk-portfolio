@@ -274,7 +274,7 @@ const cardTex = () => paint(1300, 850, (x, w, h) => {
   for (let a = 0; a < 17; a++) for (let b = 0; b < 9; b++) if (rand() > 0.48) x.fillRect(414 + a * 25, 416 + b * 25, 23, 23)
   x.strokeStyle = CREAM; x.lineWidth = 5; planet(x, 1075, 560, 78, true)
   x.fillStyle = CREAM; x.font = "800 64px 'Archivo', sans-serif"; x.fillText('PLGK-2026', 44, 556, 330)
-  x.fillStyle = PINK; x.font = "500 26px 'JetBrains Mono', monospace"; x.fillText('Planet PLGK, dept.', 44, 604); x.fillText('of worlds', 44, 640)
+  x.fillStyle = PINK; x.font = "500 26px 'JetBrains Mono', monospace"; x.fillText('PLGK Portfolio, dept.', 44, 604); x.fillText('of worlds', 44, 640)
   x.fillStyle = CREAM; x.font = "800 50px 'Archivo', sans-serif"; x.fillText('ACCESS: ALL WORLDS', 44, h - 86)
   for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(760 + i * 62, h - 126); x.lineTo(796 + i * 62, h - 104); x.lineTo(760 + i * 62, h - 82); x.fill() }
   x.fillStyle = INK; x.font = "500 25px 'JetBrains Mono', monospace"; x.fillText('If found, please return to the red car on top of the planet.', 44, h - 20)
@@ -295,7 +295,7 @@ const strapTex = () => {
   const t = paint(1024, 128, (x, w, h) => {
     x.fillStyle = '#e9dcc3'; x.fillRect(0, 0, w, h)
     x.fillStyle = RED; x.fillRect(0, 7, w, 7); x.fillRect(0, h - 14, w, 7)
-    x.textBaseline = 'middle'; x.font = "italic 62px 'Instrument Serif', serif"; x.fillText('planet plgk', 30, h / 2 - 2)
+    x.textBaseline = 'middle'; x.font = "italic 62px 'Instrument Serif', serif"; x.fillText('plgk portfolio', 30, h / 2 - 2)
     ;[360, 420, 480].forEach((a, i) => { x.fillStyle = i === 1 ? '#5d8a45' : '#7f9c52'; x.beginPath(); x.moveTo(a - 20, 88); x.lineTo(a, 34); x.lineTo(a + 20, 88); x.fill(); x.fillStyle = '#7a5a3a'; x.fillRect(a - 3, 88, 6, 10) })
     logo(x, 640, h / 2 + 4, 150, RED)
     ;[780, 850, 920, 990].forEach((a) => { x.fillStyle = RED; x.beginPath(); x.roundRect(a - 24, 58, 48, 22, 7); x.fill(); x.fillRect(a - 9, 42, 18, 18); x.fillStyle = INK; x.beginPath(); x.arc(a - 13, 82, 7, 0, 7); x.arc(a + 13, 82, 7, 0, 7); x.fill() })

@@ -22,7 +22,7 @@ export function Zoom() {
     <div className="zoom mono" aria-hidden>
       <span>Magnification</span>
       <b ref={val}>×1.00</b>
-      <span>Planet PLGK · R = 3.0</span>
+      <span>PLGK Portfolio · R = 3.0</span>
     </div>
   )
 }
@@ -388,7 +388,7 @@ const TOOLS = [
   { id: 'eraser', label: 'Eraser', key: 'E', color: null },
 ]
 
-// what the board draws by itself: Planet PLGK, a little red car on top, an orbit, and a 'hi!'
+// what the board draws by itself: PLGK Portfolio, a little red car on top, an orbit, and a 'hi!'
 function doodleScript(W, H) {
   const S = [], u = H
   const cx = W * 0.4, cy = H * 0.55, r = u * 0.27

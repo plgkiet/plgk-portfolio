@@ -162,7 +162,7 @@ export default function Retro() {
                       <div className="crt__copy">
                         <span>[06 · THE ARCHIVE]</span>
                         <h2>Every world, one screen.</h2>
-                        <p>Live from Planet PLGK. Keep scrolling to flip through the channels. Click one to open it.</p>
+                        <p>Live from PLGK Portfolio. Keep scrolling to flip through the channels. Click one to open it.</p>
                       </div>
                     </div>
                     {projects.map((p, i) => (

@@ -1,7 +1,7 @@
 // The page is one story: a messenger carries a letter from PLGK across the planet to you.
 // `side` keeps the chapter text opposite the planet. One entry per chapter, keyed by the section's data-scene.
 export const chapters = [
-  { scene: 'hero', side: 'l', title: ['Planet', 'PLGK'], line: 'There is a letter to deliver. The messenger just woke up.', speech: "Hi! I'm the PLGK messenger. Click anywhere and I'll walk there." },
+  { scene: 'hero', side: 'l', title: ['PLGK', 'Portfolio'], line: 'There is a letter to deliver. The messenger just woke up.', speech: "Hi! I'm the PLGK messenger. Click anywhere and I'll walk there." },
   { scene: 'about', side: 'l', title: ['The', 'writer'], line: 'Before we set off, meet the one who wrote it.', speech: 'The letter is from Kiet, a coder who loves building worlds.' },
   { scene: 'work', side: 'l', title: ['Nine', 'worlds'], line: 'Nine worlds, all built to be explored.', speech: "Hover a project name to take a peek!" },
   { scene: 'caps', side: 'l', title: ['The', 'road'], line: 'The road between those worlds is paved with skills.', speech: null },

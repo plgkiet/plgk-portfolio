@@ -164,17 +164,18 @@ export function deadify(m, terrain = false, hide = false) {
 
 // drives the blob: follows the cursor, grows in over the planet, shrinks away elsewhere
 const R = 3
-export default function Reveal({ root, hide }) {
+// `mat`: the terrain material. A new one means the planet was rebuilt (hot reload), so its materials need patching again
+export default function Reveal({ root, mat, hide }) {
   const { gl, camera, pointer, size } = useThree()
-  const tmp = useMemo(() => ({ ray: new THREE.Raycaster(), sph: new THREE.Sphere(new THREE.Vector3(), R * 1.08), hit: new THREE.Vector3(), m: new THREE.Vector2(), buf: new THREE.Vector2(), done: false }), [])
+  const tmp = useMemo(() => ({ ray: new THREE.Raycaster(), sph: new THREE.Sphere(new THREE.Vector3(), R * 1.08), hit: new THREE.Vector3(), m: new THREE.Vector2(), buf: new THREE.Vector2(), done: null }), [])
   useFrame((_, dt) => {
-    if (!tmp.done && root?.current) {
+    if (tmp.done !== mat && root?.current) {
       root.current.traverse((o) => {
         if (!o.isMesh) return
         const mats = Array.isArray(o.material) ? o.material : [o.material]
         mats.forEach((m) => deadify(m, !!(o.geometry?.attributes?.color && !o.isInstancedMesh && m.vertexColors)))
       })
-      tmp.done = true
+      tmp.done = mat
     }
     if (hide) for (const o of hide()) if (o && !o.userData.deadHidden) { hideInside(o); o.userData.deadHidden = true }
     const u = DEAD
