@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { projects } from '../data/projects.js'
 import { Chapter } from './Story.jsx'
+import Mask from './Mask.jsx'
 
 /*
   Capabilities as a route (after two26.studio): one thick line winds through every skill,
@@ -218,6 +219,7 @@ export default function Route({ items }) {
         <ul className="route__stack" data-reveal>
           {STACK.map((s) => <li key={s}>{s}</li>)}
         </ul>
+        <Mask />
       </div>
     </section>
   )
