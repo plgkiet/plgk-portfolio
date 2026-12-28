@@ -18,6 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z)
 // Quartz without a second render pass: the view ray is refracted per colour channel, broken up on invented inner
 // facets and looked up in a small studio of soft boxes. Real edges carry a thin bevel that catches the light.
 const quartz = new THREE.ShaderMaterial({
+  uniforms: { uLife: { value: 0 } }, // 1: moss and soil instead of embers under the crust
   vertexShader: /* glsl */ `
     attribute vec3 aBary; attribute float aDepth;
     varying vec3 vB; varying float vD; varying vec3 vP; varying vec3 vN; varying vec3 vL;
@@ -28,7 +29,7 @@ const quartz = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
-    uniform mat3 normalMatrix;
+    uniform mat3 normalMatrix; uniform float uLife;
     varying vec3 vB; varying float vD; varying vec3 vP; varying vec3 vN; varying vec3 vL;
     float box(vec3 d, vec3 c, float a, float b){ return smoothstep(a, b, dot(d, normalize(c))); }
     vec3 studio(vec3 d){
@@ -37,7 +38,7 @@ const quartz = new THREE.ShaderMaterial({
       c += vec3(0.62, 0.70, 0.80) * box(d, vec3(0.9, 0.35, 0.3), 0.88, 0.97) * 0.55;
       c += vec3(1.0, 0.95, 0.88) * box(d, vec3(0.1, 0.25, 1.0), 0.965, 0.985) * 1.1;
       c += vec3(0.80, 0.84, 0.92) * box(d, vec3(-0.95, -0.1, 0.2), 0.94, 0.975) * 0.5;
-      c += vec3(1.0, 0.34, 0.09) * box(d, vec3(0.25, -0.9, 0.2), 0.72, 0.97) * 0.32;
+      c += mix(vec3(1.0, 0.34, 0.09), vec3(0.42, 0.6, 0.26), uLife) * box(d, vec3(0.25, -0.9, 0.2), 0.72, 0.97) * 0.32;
       return c;
     }
     vec3 look(vec3 d){ return studio(normalize(normalMatrix * d)); }
@@ -57,11 +58,11 @@ const quartz = new THREE.ShaderMaterial({
       // the hot crust, seen through the stone
       float up = clamp(dot(rg, normalize(vP)) * 0.5 + 0.5, 0.0, 1.0);
       float warm = exp(-vD * 9.0) * 0.20 + exp(-vD * 3.0) * up * up * 0.045;
-      c += vec3(1.0, 0.24, 0.045) * warm;
+      c += mix(vec3(1.0, 0.24, 0.045), vec3(0.42, 0.62, 0.2), uLife) * warm;
       vec3 w = fwidth(vB);
       vec3 e = 1.0 - smoothstep(w * 0.1, w * 1.0, vB);
       float edge = max(e.x, max(e.y, e.z));
-      c += mix(vec3(1.0, 0.45, 0.15), vec3(1.0, 0.92, 0.82), smoothstep(0.0, 0.4, vD)) * edge * (0.012 + 0.16 * max(dot(normalize(normalMatrix * n), normalize(vec3(-0.5, 0.75, 0.45))), 0.0));
+      c += mix(mix(vec3(1.0, 0.45, 0.15), vec3(0.75, 0.9, 0.5), uLife), vec3(1.0, 0.92, 0.82), smoothstep(0.0, 0.4, vD)) * edge * (0.012 + 0.16 * max(dot(normalize(normalMatrix * n), normalize(vec3(-0.5, 0.75, 0.45))), 0.0));
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -263,6 +264,7 @@ export default function Crystals({ terrain, terrainMat, road, roadMat, flora, wh
   useFrame(() => {
     // before the loader lifts both are drawn, so nothing has to compile halfway through
     const busy = state.boot && state.shards < 1
+    quartz.uniforms.uLife.value = state.theme === 'dead' ? 1 : 0
     if (busy || parts.group.visible) pose(parts, state.boot ? state.shards : 1, still)
     parts.group.visible = !state.boot || busy
     for (const r of whole) if (r.current) r.current.visible = !busy

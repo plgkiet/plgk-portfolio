@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Lenis from 'lenis'
 import { createPortal } from 'react-dom'
 import Scene from './components/Scene.jsx'
@@ -6,6 +6,7 @@ import Loader from './components/Loader.jsx'
 import WorkOrbit from './components/WorkOrbit.jsx'
 import Route from './components/Route.jsx'
 import Retro from './components/Retro.jsx'
+import { Grove } from './components/Grove.jsx'
 import { Chapter, Speech, ChapterRail } from './components/Story.jsx'
 import { Zoom, Timeline, Parade, Artboard, defaultStampArt } from './components/Extras.jsx'
 import { projects, platforms, graphic, links } from './data/projects.js'
@@ -73,6 +74,44 @@ function Cursor() {
       <div ref={dot} className="cursor-dot" />
       <div ref={ring} className="cursor-ring"><span ref={label} className="mono" /></div>
     </>
+  )
+}
+
+// Two worlds, one switch. The page grows (or loses) the haunted tree, so hold on to what you were looking at.
+function useTheme() {
+  const [theme, setTheme] = useState(state.theme)
+  const hold = useRef(null)
+  const flip = useCallback(() => {
+    const mid = innerHeight / 2
+    const el = [...document.querySelectorAll('[data-scene]')].filter((e) => e.getBoundingClientRect().top <= mid).pop()
+    const inGrove = document.querySelector('.grove')?.getBoundingClientRect()
+    hold.current = inGrove && inGrove.top < mid && inGrove.bottom > mid ? { top: true } : el && { el, y: el.getBoundingClientRect().top }
+    const next = state.theme === 'dead' ? 'live' : 'dead'
+    state.theme = next
+    document.documentElement.dataset.theme = next
+    try { localStorage.setItem('plgk-theme', next) } catch { /* fine, it just won't be remembered */ }
+    setTheme(next)
+  }, [])
+  useLayoutEffect(() => {
+    const h = hold.current
+    hold.current = null
+    if (!h) return
+    const y = h.top ? 0 : scrollY + h.el.getBoundingClientRect().top - h.y
+    if (Math.abs(y - scrollY) < 1) return
+    window.__lenis?.resize()
+    window.__lenis?.scrollTo(y, { immediate: true, force: true })
+  }, [theme])
+  return [theme, flip]
+}
+
+function ThemeSwitch({ theme, flip }) {
+  const dead = theme === 'dead'
+  return (
+    <button className="tswitch mono" role="switch" aria-checked={dead} aria-label="Dead world" onClick={flip}>
+      <span className={dead ? '' : 'is-on'}>Alive</span>
+      <i aria-hidden><b /></i>
+      <span className={dead ? 'is-on' : ''}>Dead</span>
+    </button>
   )
 }
 
@@ -260,8 +299,8 @@ const stampEdge = (() => {
   return d + 'z'
 })()
 
-function Stamp({ date }) {
-  const [own] = useState(defaultStampArt)
+function Stamp({ date, dead }) {
+  const own = useMemo(() => defaultStampArt(dead), [dead])
   const [drawn, setDrawn] = useState(null)
   useEffect(() => {
     const f = (e) => setDrawn(e.detail)
@@ -292,7 +331,29 @@ function Stamp({ date }) {
   )
 }
 
-function Letter() {
+// The dead world's envelope: black, stitched shut, watching you, with a skull pressed in the wax.
+const Web = () => (
+  <svg className="env__web" viewBox="0 0 200 200" aria-hidden>
+    <path d="M200 200L0 186M200 200L22 112M200 200L78 34M200 200L142 6M200 200L192 0" />
+    <path d="M150 196Q152 184 156 178Q160 168 170 158Q176 154 186 152Q192 150 197 150M104 193Q110 172 112 157Q124 136 140 118Q156 108 173 104Q184 100 195 100M56 190Q66 158 67 134Q86 104 110 78Q134 62 159 58Q178 52 194 52" />
+    <g className="env__spider"><path d="M112 78V128" /><circle cx="112" cy="135" r="7" /><path d="M106 131l-9-6-5 5M106 136l-11 0-4 7M118 131l9-6 5 5M118 136l11 0 4 7M108 141l-5 8M116 141l5 8" /></g>
+  </svg>
+)
+const Roots = () => (
+  <svg className="env__roots" viewBox="0 0 300 200" aria-hidden>
+    <path d="M0 74C24 92 30 122 58 134C92 148 110 138 142 160C168 178 196 170 244 196C190 190 164 194 138 178C112 164 92 168 62 158C78 172 92 178 104 200L0 200Z" />
+    <path className="is-thin" d="M30 116C44 98 40 82 58 66M50 130C72 118 78 104 100 100M100 146C122 134 134 138 150 122M150 166C172 154 184 158 202 146M58 66l-2-14M58 66l12-6M100 100l14 2M150 122l4-12M202 146l14-2" />
+  </svg>
+)
+const DeadSeal = () => (
+  <svg viewBox="0 0 120 140" aria-hidden>
+    <path className="wax" d="M60 6C76 2 88 10 98 20C112 30 116 46 113 62C116 78 106 92 96 100C95 112 97 122 91 124C84 126 85 112 81 108C76 112 74 114 71 114C70 126 72 138 65 138C57 138 60 124 57 115C44 117 32 110 24 101C10 92 5 76 8 60C4 44 14 28 26 19C36 9 48 9 60 6Z" />
+    <circle className="rim" cx="60" cy="60" r="41" />
+    <path className="bone" fillRule="evenodd" d="M60 30C41 30 31 42 31 57C31 66 35 71 41 74C43 76 43 79 43 82C43 87 46 89 50 89H70C74 89 77 87 77 82C77 79 77 76 79 74C85 71 89 66 89 57C89 42 79 30 60 30ZM39 56C43 51 52 53 55 60C54 68 44 70 40 65C38 62 38 59 39 56ZM81 56C82 59 82 62 80 65C76 70 66 68 65 60C68 53 77 51 81 56ZM60 66L65 75H61L60 73L59 75H55ZM50 80H52.500V89H50ZM58.700 80H61.300V89H58.700ZM67.500 80H70V89H67.500Z" />
+  </svg>
+)
+
+function Letter({ dead }) {
   const wrap = useRef()
   useEffect(() => {
     let raf
@@ -331,24 +392,32 @@ function Letter() {
         <div className="env">
           <div className="env__back" />
           <div className="env__paper">
-            <span className="mono">To you — Binh Duong, {date}</span>
+            <span className="mono">{dead ? 'To whoever is left' : 'To you'} — Binh Duong, {date}</span>
             <a href={`mailto:${links.email}`} className="env__cta" data-cursor="Say hi">
               Let's build <em>something</em> playable.
             </a>
-            <p>If you have a world you want built (a game, a 3D experience, or a system that has to run smoothly), write back. The messenger will carry your reply home.</p>
+            <p>{dead
+              ? 'If you have a world you want raised (a game, a 3D experience, or a system that refuses to die), write back. The messenger only rides at night, but always comes back.'
+              : 'If you have a world you want built (a game, a 3D experience, or a system that has to run smoothly), write back. The messenger will carry your reply home.'}</p>
             <div className="env__links mono">
               <a href={links.behance} target="_blank" rel="noreferrer">Behance ↗</a>
               <a href={links.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a>
               <a href={`mailto:${links.email}`}>{links.email}</a>
             </div>
             <div className="env__sign"><Signature manual /></div>
-            <Stamp date={date} />
+            <Stamp date={date} dead={dead} />
           </div>
           <div className="env__front">
-            <span className="mono">To: you · From: PLGK · PLGK Portfolio</span>
+            {dead && <><Web /><Roots /><svg className="env__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path className="is-burn" d="M0 0L50 46L100 0" /><path d="M0 100L44 46M100 100L56 46" /></svg></>}
+            <span className="mono">{dead ? 'To: whoever is left · From: PLGK · Underworld post' : 'To: you · From: PLGK · PLGK Portfolio'}</span>
           </div>
-          <div className="env__flap" />
-          <div className="env__seal"><Mark /></div>
+          <div className="env__flap">
+            {dead && <>
+              <svg className="env__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path className="is-burn" d="M0 0L50 52L100 0" /><path className="is-stitch" d="M5 1.800L50 48L95 1.800" /></svg>
+              <svg className="env__eyes spook" viewBox="0 0 200 60" aria-hidden><path d="M8 6C30 10 58 20 76 42C52 50 20 42 8 6ZM192 6C170 10 142 20 124 42C148 50 180 42 192 6Z" /><path className="is-slit" d="M46 18L42 44M154 18L158 44" /></svg>
+            </>}
+          </div>
+          <div className="env__seal">{dead ? <DeadSeal /> : <Mark />}</div>
         </div>
       </div>
     </div>
@@ -399,6 +468,7 @@ export default function App() {
   const [scene, setScene] = useState(false)
   const drawn = useCallback(() => setScene(true), [])
   useReveal(scene)
+  const [theme, flip] = useTheme()
 
   useEffect(() => {
     const lenis = new Lenis({ lerp: 0.09, smoothWheel: true })
@@ -425,6 +495,7 @@ export default function App() {
       <Scene />
       <Speech />
       <div className="grain" aria-hidden />
+      <div className="scan" aria-hidden />
 
       <Progress />
       <nav className="nav">
@@ -434,7 +505,10 @@ export default function App() {
           <a href="#work">Work</a>
           <a href="#contact">Contact</a>
         </div>
-        <a href="#contact" className="nav__cta mono">Let's talk ↗</a>
+        <div className="nav__end">
+          <ThemeSwitch theme={theme} flip={flip} />
+          <a href="#contact" className="nav__cta mono">Let's talk ↗</a>
+        </div>
       </nav>
 
       <main>
@@ -469,6 +543,8 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {theme === 'dead' && <Grove />}
 
         <section className="about" id="about" data-scene="about">
           <Chapter scene="about" />
@@ -507,7 +583,7 @@ export default function App() {
           </div>
         </section>
 
-        <Retro />
+        <Retro theme={theme} />
 
         <section className="graphic" data-scene="graphic">
           <Chapter scene="graphic" />
@@ -515,7 +591,7 @@ export default function App() {
             <span className="mono">[ 06 — ON BEHANCE ]</span>
             <h2>Side <em>graphics</em></h2>
           </header>
-          <Parade />
+          <Parade dead={theme === 'dead'} />
           <div className="graphic__list">
             {graphic.map((g) => (
               <a key={g.title} href={g.href} target="_blank" rel="noreferrer" className="glink" data-reveal data-cursor="Behance">
@@ -523,12 +599,12 @@ export default function App() {
               </a>
             ))}
           </div>
-          <Artboard />
+          <Artboard dead={theme === 'dead'} />
         </section>
 
         <section className="contact" id="contact" data-scene="contact">
           <Chapter scene="contact" />
-          <Letter />
+          <Letter dead={theme === 'dead'} />
           <footer className="footer mono">
             <span>© 2026 PLGK</span>
             <span>Built with React + Three.js</span>

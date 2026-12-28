@@ -354,7 +354,96 @@ function Cat({ delay = 0 }) {
   )
 }
 
-export function Parade() {
+/* the same parade after dark: hooded, boneless or nothing but bones */
+const PINK = '#ff8df2'
+function Reaper({ sign, paint, delay = 0 }) {
+  return (
+    <svg className="walker" viewBox="0 0 240 380" style={{ '--d': `${delay}s` }} aria-hidden>
+      {/* scythe over the shoulder */}
+      <g filter="url(#ink)">
+        <path d="M176 372 L160 34" {...stroke} strokeWidth="3.4" />
+        <path d="M160 40 C130 4 84 8 60 34 C94 22 130 28 162 58 Z" fill="#7f9aa6" {...stroke} />
+      </g>
+      <g className="leg leg--a"><path d="M100 290 L92 350 M92 350 L70 356 M92 350 L78 362" {...stroke} filter="url(#ink)" /></g>
+      <g className="leg leg--b"><path d="M130 290 L138 350 M138 350 L160 356 M138 350 L152 362" {...stroke} filter="url(#ink)" /></g>
+      {/* robe with a torn hem, hood on top */}
+      <path d="M116 26 C84 32 78 70 84 100 C66 150 66 230 62 312 L80 296 L90 322 L104 298 L118 326 L132 298 L146 322 L156 296 L174 310 C168 230 166 150 150 100 C158 66 146 30 116 26 Z" fill={paint} filter="url(#paint)" />
+      <path d="M116 26 C84 32 78 70 84 100 C66 150 66 230 62 312 L80 296 L90 322 L104 298 L118 326 L132 298 L146 322 L156 296 L174 310 C168 230 166 150 150 100 C158 66 146 30 116 26" {...stroke} filter="url(#ink)" />
+      {/* skull in the dark of the hood */}
+      <ellipse cx="124" cy="70" rx="25" ry="31" fill="#0b0a10" filter="url(#ink)" />
+      <g filter="url(#ink)">
+        <path d="M106 64 C106 44 144 44 144 64 C144 76 138 78 137 90 L113 90 C112 78 106 76 106 64 Z" fill={INK} />
+        <path d="M119 90 V82 M125 90 V82 M131 90 V82" stroke="#0b0a10" strokeWidth="2" />
+      </g>
+      <circle cx="117" cy="66" r="5.5" fill="#0b0a10" /><circle cx="134" cy="66" r="5.5" fill="#0b0a10" />
+      <circle className="spook" cx="118" cy="66" r="2.4" fill={PINK} /><circle className="spook" cx="135" cy="66" r="2.4" fill={PINK} />
+      {/* the board */}
+      <g transform="rotate(5 120 190)">
+        <path d="M22 142 L214 136 L218 234 L150 238 L142 228 L134 240 L24 236 Z" fill="#0b0a10" {...stroke} filter="url(#ink)" />
+        <text x="120" y="212" textAnchor="middle" className="walker__sign walker__sign--dead" fill={PINK} filter="url(#ink)">{sign}</text>
+      </g>
+      {/* finger bones over the edge */}
+      <path d="M58 132 V152 M67 129 V154 M76 130 V151 M172 136 V156 M181 134 V158 M190 136 V155" {...stroke} strokeWidth="5" filter="url(#ink)" />
+    </svg>
+  )
+}
+function Bones({ delay = 0 }) {
+  return (
+    <svg className="dog" viewBox="0 0 220 150" style={{ '--d': `${delay}s` }} aria-hidden>
+      <g filter="url(#ink)">
+        <path d="M44 62 C74 52 116 54 152 62" {...stroke} strokeWidth="4.5" strokeDasharray="7 4" />
+        {[74, 88, 102, 116, 130].map((x, i) => <path key={x} d={`M${x} 58 C${x - 9} 72 ${x - 7} ${92 - i} ${x + 4} ${94 - i}`} {...stroke} />)}
+        <path d="M40 64 C34 76 44 90 58 88 C62 78 56 66 46 62" {...stroke} />
+        {/* skull */}
+        <path d="M152 60 C150 38 176 28 188 42 L208 52 C212 60 206 66 196 64 L176 70 C164 74 154 70 152 60 Z" fill={INK} />
+        <path d="M172 74 L200 70" {...stroke} strokeWidth="3.4" />
+        <path d="M160 36 L156 20 L170 32" {...stroke} />
+      </g>
+      <circle cx="177" cy="51" r="5.4" fill="#0b0a10" /><circle className="spook" cx="178" cy="51" r="2.3" fill={PINK} />
+      <g className="tail"><path d="M40 62 C26 50 20 38 26 26" {...stroke} strokeDasharray="6 4" filter="url(#ink)" /></g>
+      <g className="leg leg--a"><path d="M56 88 L62 112 L54 136 M136 88 L132 112 L142 136" {...stroke} filter="url(#ink)" /></g>
+      <g className="leg leg--b"><path d="M60 88 L78 112 L84 136 M130 88 L122 112 L114 136" {...stroke} filter="url(#ink)" /></g>
+    </svg>
+  )
+}
+function BlackCat({ delay = 0 }) {
+  const body = 'M42 96 C34 66 60 28 100 30 C132 32 146 52 152 66 C156 82 154 94 144 98 L128 96 C116 74 84 72 66 98 Z'
+  return (
+    <svg className="dog cat" viewBox="0 0 220 150" style={{ '--d': `${delay}s` }} aria-hidden>
+      <path d={body} fill="#5a2f66" filter="url(#paint)" />
+      <path d={body} {...stroke} filter="url(#ink)" />
+      {/* hackles up */}
+      <path d="M62 44 L56 34 M76 35 L72 24 M92 31 L91 19 M108 32 L111 20 M124 38 L131 28" {...stroke} filter="url(#ink)" />
+      <g filter="url(#ink)">
+        <path d="M148 64 C150 44 180 40 188 56 C194 70 182 80 166 80 C154 78 148 72 148 64 Z" fill="#2a1733" {...stroke} />
+        <path d="M156 50 L156 30 L169 43 M178 43 L188 28 L189 52" {...stroke} />
+        <path d="M172 72 L176 76 L180 71 L184 75" {...stroke} strokeWidth="1.6" />
+        <path d="M192 64 L212 58 M192 68 L212 71" {...stroke} strokeWidth="1.4" />
+      </g>
+      <ellipse className="spook" cx="167" cy="59" rx="4" ry="5" fill={PINK} /><ellipse className="spook" cx="181" cy="58" rx="4" ry="5" fill={PINK} />
+      <g className="tail"><path d="M44 82 C24 74 30 44 18 34 C14 22 26 12 32 20" {...stroke} filter="url(#ink)" /></g>
+      <g className="leg leg--a"><path d="M52 94 L48 138 M134 96 L142 138" {...stroke} filter="url(#ink)" /></g>
+      <g className="leg leg--b"><path d="M64 96 L74 138 M146 96 L132 138" {...stroke} filter="url(#ink)" /></g>
+    </svg>
+  )
+}
+function Ghost({ delay = 0 }) {
+  const d = 'M30 150 C20 60 46 14 88 14 C132 14 154 60 146 150 L128 134 L112 154 L92 134 L72 156 L54 136 Z'
+  return (
+    <svg className="ghost" viewBox="0 0 180 230" style={{ '--d': `${delay}s` }} aria-hidden>
+      <g className="ghost__body">
+        <path d={d} fill="#7fa3b0" opacity=".55" filter="url(#paint)" />
+        <path d={d} {...stroke} filter="url(#ink)" />
+        <ellipse className="spook" cx="80" cy="62" rx="7" ry="11" fill={PINK} /><ellipse className="spook" cx="112" cy="62" rx="7" ry="11" fill={PINK} />
+        <path d="M84 92 C90 84 106 84 110 92 C110 108 86 108 84 92 Z" fill="#0b0a10" {...stroke} filter="url(#ink)" />
+        <path d="M36 96 C18 92 10 104 14 116 M142 96 C160 90 170 100 166 114" {...stroke} filter="url(#ink)" />
+      </g>
+      <ellipse cx="90" cy="222" rx="44" ry="4" fill={INK} opacity=".14" />
+    </svg>
+  )
+}
+
+export function Parade({ dead }) {
   const row = useRef()
   useEffect(() => {
     let raf
@@ -370,11 +459,19 @@ export function Parade() {
     <div className="parade" aria-hidden>
       <PaintDefs />
       <div className="parade__row" ref={row}>
-        <Cat delay={-0.2} />
-        <Walker sign="PLGK" paint="#d0583c" />
-        <Dog delay={-0.3} />
-        <Walker sign="2026" paint="#d8a24a" delay={-0.45} />
-        <Cat delay={-0.6} />
+        {dead ? <>
+          <BlackCat delay={-0.2} />
+          <Reaper sign="Plgk" paint="#8a4488" />
+          <Bones delay={-0.3} />
+          <Reaper sign="2026" paint="#4a6672" delay={-0.45} />
+          <Ghost />
+        </> : <>
+          <Cat delay={-0.2} />
+          <Walker sign="PLGK" paint="#d0583c" />
+          <Dog delay={-0.3} />
+          <Walker sign="2026" paint="#d8a24a" delay={-0.45} />
+          <Cat delay={-0.6} />
+        </>}
       </div>
       <i className="parade__ground" />
     </div>
@@ -387,6 +484,7 @@ const TOOLS = [
   { id: 'paint', label: 'Paint', key: 'B', color: '#d0583c' },
   { id: 'eraser', label: 'Eraser', key: 'E', color: null },
 ]
+const DEAD_INK = { pen: '#ece2f4', paint: '#e07fdc' }
 
 // what the board draws by itself: PLGK Portfolio, a little red car on top, an orbit, and a 'hi!'
 function doodleScript(W, H) {
@@ -433,22 +531,79 @@ function doodleScript(W, H) {
   return S
 }
 
+// after dark: the cracked globe with the haunted tree on it, a moon, bats, a grave, and somebody saying boo
+function deadScript(W, H) {
+  const S = [], u = H, cx = W * 0.4, cy = H * 0.74, r = u * 0.235
+  const pen = (pts) => S.push({ tool: 'pen', dead: true, pts }), paint = (pts) => S.push({ tool: 'paint', dead: true, pts })
+  // a curve through a few points, so every line is drawn in one go
+  const curve = (pts, n = 26) => new THREE.CatmullRomCurve3(pts.map(([a, b]) => new THREE.Vector3(a, b, 0))).getPoints(n).map((v) => [v.x, v.y])
+  const arc = (x, y, a, b, t0, t1, n = 40) => Array.from({ length: n }, (_, i) => { const t = t0 + ((t1 - t0) * i) / (n - 1); return [x + Math.cos(t) * a * (1 + Math.sin(t * 5) * 0.012), y + Math.sin(t) * b] })
+  const at = (a, b) => [cx + a * u, cy - r + b * u] // from the foot of the tree
+  // the moon first, coloured in
+  const mx = W * 0.59, my = H * 0.27
+  for (let i = -3; i <= 3; i++) { const y = my + i * u * 0.026, w = Math.sqrt(Math.max(0, 1 - (i / 4) ** 2)) * u * 0.105; paint([[mx - w, y], [mx + w, y - 1]]) }
+  pen(arc(mx, my, u * 0.125, u * 0.125, -1, 5.4, 60))
+  // globe, open where the roots sit, with its cracks
+  pen(arc(cx, cy, r, r, -1.18, Math.PI * 2 - 1.96, 90))
+  pen(curve([[cx - r * 0.95, cy - r * 0.1], [cx - r * 0.6, cy + r * 0.08], [cx - r * 0.45, cy - r * 0.2], [cx - r * 0.12, cy], [cx - r * 0.05, cy + r * 0.4]]))
+  pen(curve([[cx - r * 0.12, cy], [cx + r * 0.25, cy - r * 0.18], [cx + r * 0.42, cy + r * 0.12], [cx + r * 0.9, cy]]))
+  // trunk with roots
+  pen(curve([at(-0.15, 0.06), at(-0.09, -0.01), at(-0.055, -0.1), at(-0.05, -0.22), at(-0.09, -0.32)]))
+  pen(curve([at(0.15, 0.06), at(0.09, -0.01), at(0.055, -0.1), at(0.045, -0.22), at(0.08, -0.33)]))
+  pen(curve([at(-0.05, 0.07), at(-0.025, 0.0), at(0, -0.02), at(0.03, 0.01), at(0.05, 0.07)], 16))
+  // limbs: out, over, and hanging
+  ;[
+    [[-0.09, -0.32], [-0.2, -0.42], [-0.34, -0.37], [-0.41, -0.22]], [[-0.06, -0.26], [-0.18, -0.3], [-0.27, -0.23], [-0.3, -0.11]],
+    [[0.08, -0.33], [0.17, -0.42], [0.3, -0.36], [0.35, -0.2]], [[0.055, -0.25], [0.17, -0.28], [0.25, -0.2], [0.27, -0.09]],
+    [[-0.05, -0.35], [-0.03, -0.45], [-0.12, -0.47], [-0.17, -0.42]], [[0.03, -0.35], [0.05, -0.45], [0.13, -0.47], [0.17, -0.41]],
+    [[-0.27, -0.415], [-0.27, -0.33], [-0.23, -0.29]], [[0.24, -0.4], [0.23, -0.32], [0.2, -0.28]], [[-0.36, -0.34], [-0.45, -0.32], [-0.48, -0.24]], [[0.32, -0.32], [0.4, -0.29], [0.42, -0.2]],
+  ].forEach((l) => pen(curve(l.map(([a, b]) => at(a, b)), 18)))
+  // its face
+  ;[-1, 1].forEach((k) => paint([at(k * 0.012, -0.165), at(k * 0.034, -0.185)]))
+  paint([at(-0.03, -0.115), at(-0.012, -0.095), at(0, -0.112), at(0.014, -0.094), at(0.03, -0.117)])
+  // bats
+  ;[[0.13, 0.25, 1], [0.08, 0.5, 0.7], [0.93, 0.4, 0.75]].forEach(([a, b, k]) => {
+    const x = W * a, y = H * b, w = u * 0.075 * k
+    pen([[x - w * 1.5, y - w * 0.2], [x - w * 0.8, y - w * 0.65], [x - w * 0.25, y - w * 0.1], [x - w * 0.18, y - w * 0.45], [x, y - w * 0.25], [x + w * 0.18, y - w * 0.45], [x + w * 0.25, y - w * 0.1], [x + w * 0.8, y - w * 0.65], [x + w * 1.5, y - w * 0.2],
+      [x + w * 0.95, y - w * 0.12], [x + w * 0.65, y + w * 0.22], [x + w * 0.3, y + w * 0.1], [x, y + w * 0.5], [x - w * 0.3, y + w * 0.1], [x - w * 0.65, y + w * 0.22], [x - w * 0.95, y - w * 0.12], [x - w * 1.5, y - w * 0.2]])
+  })
+  // a grave
+  const gx = W * 0.17, gy = H * 0.86, gw = u * 0.075
+  pen([[gx - gw, gy], ...arc(gx, gy - gw * 1.6, gw, gw, Math.PI, Math.PI * 2, 18), [gx + gw, gy]])
+  pen([[gx - gw * 1.7, gy + 2], [gx - gw * 0.4, gy - 1], [gx + gw * 1.8, gy + 1]])
+  pen([[gx, gy - gw * 2.05], [gx, gy - gw * 0.8]]); pen([[gx - gw * 0.4, gy - gw * 1.6], [gx + gw * 0.4, gy - gw * 1.6]])
+  // the ghost
+  const hx = W * 0.79, hy = H * 0.66, s = u * 0.13
+  pen(curve([[hx - s, hy + s * 1.35], [hx - s * 1.0, hy], [hx - s * 0.55, hy - s * 0.95], [hx, hy - s * 1.15], [hx + s * 0.55, hy - s * 0.95], [hx + s, hy], [hx + s, hy + s * 1.35]], 44))
+  pen([[hx + s, hy + s * 1.35], [hx + s * 0.62, hy + s * 1.05], [hx + s * 0.32, hy + s * 1.4], [hx, hy + s * 1.08], [hx - s * 0.32, hy + s * 1.4], [hx - s * 0.62, hy + s * 1.05], [hx - s, hy + s * 1.35]])
+  ;[-0.3, 0.34].forEach((k) => paint([[hx + s * k, hy - s * 0.35], [hx + s * k, hy - s * 0.12]]))
+  pen(arc(hx + s * 0.02, hy + s * 0.3, s * 0.17, s * 0.22, 0, Math.PI * 2, 18))
+  // 'boo!'
+  const bx = W * 0.72, by = H * 0.29, q = u * 0.15
+  pen([[bx, by - q], [bx - q * 0.05, by + q * 0.28]]); pen(arc(bx + q * 0.24, by, q * 0.27, q * 0.29, -2.7, 2.7, 24))
+  ;[0.92, 1.62].forEach((k) => pen(arc(bx + q * k, by, q * 0.28, q * 0.29, -1.4, 5, 26)))
+  pen([[bx + q * 2.25, by - q], [bx + q * 2.17, by - q * 0.05]]); pen(arc(bx + q * 2.14, by + q * 0.24, 2.5, 2.5, 0, 6.3, 8))
+  paint(curve([[bx - q * 0.2, by + q * 0.62], [bx + q * 0.7, by + q * 0.74], [bx + q * 1.5, by + q * 0.6], [bx + q * 2.3, by + q * 0.7]]))
+  return S
+}
+const scriptFor = (dead) => (dead ? deadScript : doodleScript)
+
 function doodleSegment(x, sk, i) {
   const a = sk.pts[i - 1], b = sk.pts[i], paint = sk.tool === 'paint'
   x.globalCompositeOperation = 'source-over'
   x.globalAlpha = paint ? 0.85 : 1
-  x.strokeStyle = paint ? '#d0583c' : '#f3ece0'
+  x.strokeStyle = sk.dead ? (paint ? '#e07fdc' : '#ece2f4') : paint ? '#d0583c' : '#f3ece0'
   x.lineCap = x.lineJoin = 'round'
   x.lineWidth = paint ? 9 : 2.6 + Math.sin(i * 0.4) * 0.6
   x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke()
 }
 
 // the board's own drawing, finished: the stamp's picture until the visitor draws one
-export function defaultStampArt() {
+export function defaultStampArt(dead = false) {
   const c = document.createElement('canvas')
   c.width = 880; c.height = 385
   const x = c.getContext('2d')
-  doodleScript(c.width, c.height).forEach((sk) => { for (let i = 1; i < sk.pts.length; i++) doodleSegment(x, sk, i) })
+  scriptFor(dead)(c.width, c.height).forEach((sk) => { for (let i = 1; i < sk.pts.length; i++) doodleSegment(x, sk, i) })
   return stampArt(c)
 }
 
@@ -478,29 +633,37 @@ function stampArt(c) {
   return o.toDataURL('image/png')
 }
 
-export function Artboard() {
+export function Artboard({ dead = false }) {
   const cv = useRef()
-  const [tool, setTool] = useState(TOOLS[0])
+  const [toolId, setTool] = useState('pen')
+  const tools = TOOLS.map((t) => ({ ...t, color: (dead && DEAD_INK[t.id]) || t.color }))
+  const tool = tools.find((t) => t.id === toolId)
+  const deadRef = useRef(dead)
   const [tc, setTc] = useState('00:00:00:00')
   const st = useRef({ down: false, last: null, w: 6, t0: 0, touched: false, auto: false })
   const pen = useRef()
-  const replay = useRef(() => {})
+  const replay = useRef(() => {}), swap = useRef(() => {})
+
+  useEffect(() => { if (deadRef.current !== dead) { deadRef.current = dead; swap.current() } }, [dead])
 
   // when the board comes into view untouched, it draws something by itself
   useEffect(() => {
     const c = cv.current
     let raf, played = false
+    // another world, another drawing; unless the visitor has made this board their own
+    swap.current = () => { if (played && !st.current.touched) play() }
     const play = () => {
       cancelAnimationFrame(raf)
       const r = c.getBoundingClientRect()
-      const script = doodleScript(r.width, r.height)
+      const script = scriptFor(deadRef.current)(r.width, r.height)
       const x = c.getContext('2d')
+      x.clearRect(0, 0, r.width, r.height)
       let si = 0, pi = 1
       st.current.auto = true
       st.current.t0 = performance.now()
       const step = () => {
         if (st.current.touched) { st.current.auto = false; pen.current && (pen.current.style.opacity = 0); return }
-        for (let n = 0; n < 3 && si < script.length; n++) {
+        for (let n = 0; n < (deadRef.current ? 7 : 3) && si < script.length; n++) {
           const sk = script[si]
           const b = sk.pts[pi]
           doodleSegment(x, sk, pi)
@@ -606,9 +769,9 @@ export function Artboard() {
     <div className="art">
       <div className="art__tools mono">
         <span>Design your stamp</span>
-        <p className="art__note">Doodle anything. It becomes the stamp on the letter you get at the end.</p>
-        {TOOLS.map((t) => (
-          <button key={t.id} className={tool.id === t.id ? 'is-on' : ''} onClick={() => setTool(t)} style={{ '--c': t.color || 'var(--muted)' }}>
+        <p className="art__note">{dead ? 'Summon anything. It haunts the stamp on the letter you get at the end.' : 'Doodle anything. It becomes the stamp on the letter you get at the end.'}</p>
+        {tools.map((t) => (
+          <button key={t.id} className={tool.id === t.id ? 'is-on' : ''} onClick={() => setTool(t.id)} style={{ '--c': t.color || 'var(--muted)' }}>
             <b>{t.key}</b>{t.label}
           </button>
         ))}
@@ -619,7 +782,7 @@ export function Artboard() {
       </div>
       <div className="art__board">
         <div className="art__hud mono">
-          <span>Artboard 1 · 1920 × 1080 · RGB</span>
+          <span>{dead ? 'Ouija 1 · 1313 × 666 · RIP' : 'Artboard 1 · 1920 × 1080 · RGB'}</span>
           <span>{tc}</span>
         </div>
         <i className="art__pen" ref={pen} aria-hidden />
@@ -649,7 +812,10 @@ void main() {
 const waveFS = `
 uniform sampler2D map; uniform float uO;
 varying vec2 vUv;
-void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb, c.a * uO); }`
+void main() {
+  vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb, c.a * uO);
+  #include <colorspace_fragment>
+}`
 export function ReelOrbit() {
   const group = useRef()
   const { camera, gl, pointer } = useThree()

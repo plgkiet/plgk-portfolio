@@ -8,7 +8,9 @@ import { projects } from '../data/projects.js'
 import { state, CREAM, BOOT_HOLD } from '../state.js'
 import { chapters, chapterOf } from '../story.js'
 import { ReelOrbit } from './Extras.jsx'
-import Reveal from './Reveal.jsx'
+import Reveal, { onlyIn, haunted } from './Reveal.jsx'
+import { GroveTree } from './Grove.jsx'
+import { buildSmallTree } from '../haunted.js'
 import Crystals from './Crystals.jsx'
 
 /*
@@ -246,6 +248,59 @@ function buildRoad() {
 // same sandy cream as before, just with clean edges
 const roadMat = new THREE.MeshToonMaterial({ color: '#dcc9a0', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
 
+// ---------- the haunted tree's detour: the car goes round the tree instead of through it, over open ground ----------
+const RING = 0.52 // radius of the loop, as an angle from the tree (which stands on SPAWN, the pole)
+const JOIN = PATH.findIndex((p) => p.angleTo(UP) >= RING) // where the journey crosses the loop
+const LOOP_END = PATH.findIndex((p) => p.angleTo(UP) >= RING * 1.35)
+const LOOP_END_S = CUM[LOOP_END]
+const AZ = Math.atan2(PATH[JOIN].z, PATH[JOIN].x)
+const TREE_YAW = Math.atan2(pathAt(0.03, new THREE.Vector3()).x, pathAt(0.03, new THREE.Vector3()).z) + 0.7 // its face to the camera, see `twist`
+const ringDir = (a) => new THREE.Vector3(Math.sin(RING) * Math.cos(a), Math.cos(RING), Math.sin(RING) * Math.sin(a))
+const RING_N = 260
+const RING_PTS = Array.from({ length: RING_N + 1 }, (_, i) => ringDir(AZ + (i / RING_N) * Math.PI * 2))
+// height of the detour: what the wheels stand on, evened out along the way
+function level(pts) {
+  const n = pts.length, side = new THREE.Vector3(), a = new THREE.Vector3()
+  const at = (i) => (i + (n - 1) * 4) % (n - 1)
+  let h = pts.map((p, i) => {
+    side.crossVectors(p, a.copy(pts[Math.min(n - 1, i + 1)]).sub(pts[Math.max(0, i - 1)])).normalize()
+    return Math.max(WATER + 0.01, height(p), ...[-1, 1].map((k) => height(a.copy(p).addScaledVector(side, k * ROAD_W * 0.6).normalize())))
+  })
+  h = h.map((_, i) => Math.max(...[-1, 0, 1].map((k) => h[at(i + k)])))
+  for (let it = 0; it < 3; it++) h = h.map((_, i) => (h[at(i - 2)] + h[at(i - 1)] + h[i] + h[at(i + 1)] + h[at(i + 2)]) / 5)
+  return h
+}
+// what the car follows while the tree grows: out from the pole, once round, and back onto the journey
+const LOOP = (() => {
+  const pts = PATH.slice(0, PATH.findIndex((p) => p.angleTo(UP) >= RING * 0.72)).map((p) => p.clone())
+  for (let i = 0; i <= 220; i++) pts.push(ringDir(AZ + lerp(0.22, Math.PI * 2 - 0.22, i / 220)))
+  for (let i = PATH.findIndex((p) => p.angleTo(UP) >= RING * 1.2); i <= LOOP_END; i++) pts.push(PATH[i].clone())
+  // even steps, then round the corners off
+  const len = [0]
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + pts[i - 1].angleTo(pts[i]))
+  const N = 400, out = []
+  for (let i = 0, j = 0; i <= N; i++) {
+    const s = (i / N) * len[len.length - 1]
+    while (j < len.length - 2 && len[j + 1] < s) j++
+    out.push(pts[j].clone().lerp(pts[j + 1], (s - len[j]) / (len[j + 1] - len[j] || 1)).normalize())
+  }
+  for (let it = 0; it < 40; it++) for (let i = 1; i < N; i++) out[i].multiplyScalar(2).add(out[i - 1]).add(out[i + 1]).normalize()
+  const ringH = level(RING_PTS)
+  let hs = out.map((p) => {
+    const near = 1 - smoothstep(Math.abs(p.angleTo(UP) - RING), 0.03, 0.08)
+    const t = ((Math.atan2(p.z, p.x) - AZ) / (Math.PI * 2) + 2) % 1
+    return lerp(Math.max(height(p), WATER + 0.01), ringH[Math.round(t * RING_N)], near)
+  })
+  for (let it = 0; it < 4; it++) hs = hs.map((h, i) => (hs[Math.max(0, i - 1)] + h * 2 + hs[Math.min(N, i + 1)]) / 4)
+  return { pts: out, hs, N, len: len[len.length - 1] }
+})()
+function loopAt(q, out) {
+  const f = clamp(q, 0, 1) * LOOP.N, i = Math.min(LOOP.N - 1, Math.floor(f))
+  return out.copy(LOOP.pts[i]).lerp(LOOP.pts[i + 1], f - i).normalize()
+}
+const loopH = (q) => { const f = clamp(q, 0, 1) * LOOP.N, i = Math.min(LOOP.N - 1, Math.floor(f)); return lerp(LOOP.hs[i], LOOP.hs[i + 1], f - i) }
+const nearLoop = (d) => Math.abs(d.angleTo(UP) - RING) < 0.085
+
 // ---------- materials ----------
 const grad = (() => {
   const t = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat)
@@ -254,13 +309,22 @@ const grad = (() => {
   return t
 })()
 const mats = {}
-function toon(color, { flat = true, emissive = '#000000', vertexColors = false, transparent = 0 } = {}) {
-  const key = [color, flat, emissive, vertexColors, transparent].join()
-  return (mats[key] ||= new THREE.MeshToonMaterial({ color, gradientMap: grad, flatShading: flat, emissive, vertexColors, transparent: !!transparent, opacity: transparent || 1 }))
+function toon(color, { flat = true, emissive = '#000000', vertexColors = false, transparent = 0, ghost = '', glow = 0, only = '' } = {}) {
+  const key = [color, flat, emissive, vertexColors, transparent, ghost, glow, only].join()
+  if (mats[key]) return mats[key]
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, flatShading: flat, emissive, vertexColors, transparent: !!transparent, opacity: transparent || 1 })
+  if (ghost) haunted(m, ghost, glow) // its colour in the dead world
+  if (only) onlyIn(m, only) // lives in one world only
+  return (mats[key] = m)
+}
+const hauntOnlyMats = {}
+function hauntOnly(color, lit = false) {
+  return (hauntOnlyMats[color + lit] ||= onlyIn(lit ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshToonMaterial({ color, gradientMap: grad }), 'dead'))
 }
 const outlines = {}
-function outlineMat(w) {
-  return (outlines[w] ||= new THREE.ShaderMaterial({
+function outlineMat(w, only = '') {
+  if (outlines[w + only]) return outlines[w + only]
+  const m = new THREE.ShaderMaterial({
     uniforms: { uW: { value: w }, uC: { value: new THREE.Color('#1b1813') } },
     side: THREE.BackSide,
     vertexShader: /* glsl */ `
@@ -274,7 +338,8 @@ function outlineMat(w) {
       }
     `,
     fragmentShader: 'uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.0); }',
-  }))
+  })
+  return (outlines[w + only] = only ? onlyIn(m, only) : m)
 }
 // inverted-hull outline needs smooth normals, otherwise hard edges crack open
 const outlineCache = new WeakMap()
@@ -289,10 +354,10 @@ function outlineGeo(g) {
   return m
 }
 
-function T({ geo, color, opts, w = 0.008, ...props }) {
+function T({ geo, color, ghost, opts, w = 0.008, ...props }) {
   return (
     <group {...props}>
-      <mesh geometry={geo} material={toon(color, opts)} />
+      <mesh geometry={geo} material={toon(color, ghost ? { ...opts, ghost } : opts)} />
       <mesh geometry={outlineGeo(geo)} material={outlineMat(w)} />
     </group>
   )
@@ -359,13 +424,13 @@ function scatter(n, minSep, keepOut) {
   return out
 }
 
-function makeInstanced(geo, items, w) {
-  const mesh = new THREE.InstancedMesh(geo, toon('#ffffff'), items.length)
+function makeInstanced(geo, items, w, opts = {}) {
+  const mesh = new THREE.InstancedMesh(geo, toon('#ffffff', opts), items.length)
   items.forEach((it, i) => {
     mesh.setMatrixAt(i, it.m)
     mesh.setColorAt(i, it.c)
   })
-  const o = new THREE.InstancedMesh(outlineGeo(geo), outlineMat(w), items.length)
+  const o = new THREE.InstancedMesh(outlineGeo(geo), outlineMat(w, opts.only), items.length)
   o.instanceMatrix = mesh.instanceMatrix
   mesh.frustumCulled = o.frustumCulled = false
   const g = new THREE.Group()
@@ -379,6 +444,9 @@ function buildFlora() {
   const pine = mergeGeometries([new THREE.ConeGeometry(0.1, 0.17, 6).translate(0, 0.17, 0), new THREE.ConeGeometry(0.075, 0.14, 6).translate(0, 0.26, 0)])
   const rock = new THREE.DodecahedronGeometry(0.06, 0).translate(0, 0.02, 0)
   const trunks = [], rounds = [], pines = [], rocks = []
+  // the dead world's woods stand exactly where the living ones do: bare claws, and graves between them
+  const claws = [[], [], []], graves = []
+  const clawCols = ['#2a292c', '#3b3a3e', '#1f1e21', '#4a484d']
   const crowns = ['#6f9460', '#85a86a', '#9bb56f', '#c9a25a']
   const pineCols = ['#557a55', '#4d6e57', '#6b8a5a']
   for (const d of scatter(120, 0.09, 0.2)) {
@@ -388,15 +456,26 @@ function buildFlora() {
     if (rand() < 0.55) rounds.push({ m, c: new THREE.Color(crowns[Math.floor(rand() * (rand() < 0.12 ? 4 : 3))]) })
     else pines.push({ m, c: new THREE.Color(pineCols[Math.floor(rand() * 3)]) })
     addObst(d, 0.012 * s)
+    const k = s * (1 + rand() * 0.35)
+    claws[Math.floor(rand() * 3)].push({ m: new THREE.Matrix4().compose(surface(d), placeQ(d, rand() * 6.28), new THREE.Vector3(k, k * (1 + rand() * 0.35), k)), c: new THREE.Color(clawCols[Math.floor(rand() * 4)]) })
   }
   for (const d of scatter(34, 0.12, 0.16)) {
-    const s = 0.6 + rand() * 1.3
+    const s = (0.6 + rand() * 1.3) * (nearLoop(d) ? 0.01 : 1)
     const m = new THREE.Matrix4().compose(surface(d, 0.015), placeQ(d, rand() * 6.28), new THREE.Vector3(s * 1.2, s * 0.8, s))
     rocks.push({ m, c: new THREE.Color('#a59d8f').offsetHSL(0, 0, (rand() - 0.5) * 0.1) })
     addObst(d, 0.016 * s)
   }
+  for (const d of scatter(46, 0.1, 0.16)) {
+    const s = 0.75 + rand() * 0.5
+    graves.push({ m: new THREE.Matrix4().compose(surface(d, 0.012), placeQ(d, rand() * 6.28).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.35))), new THREE.Vector3(s, s, s)), c: new THREE.Color('#5f7f8a').offsetHSL(0, 0, (rand() - 0.5) * 0.12) })
+  }
+  // nothing dead stands on the loop, or among the big tree's roots
+  const clear = ({ m }) => { const d = new THREE.Vector3().setFromMatrixPosition(m).normalize(); return !nearLoop(d) && d.angleTo(UP) > 0.42 }
   const g = new THREE.Group()
-  g.add(makeInstanced(trunk, trunks, 0.007), makeInstanced(round, rounds, 0.008), makeInstanced(pine, pines, 0.008), makeInstanced(rock, rocks, 0.008))
+  const live = { only: 'live' }, dead = { only: 'dead' }
+  g.add(makeInstanced(trunk, trunks, 0.007, live), makeInstanced(round, rounds, 0.008, live), makeInstanced(pine, pines, 0.008, live), makeInstanced(rock, rocks, 0.008))
+  claws.forEach((items, i) => g.add(makeInstanced(buildSmallTree(5 + i), items.filter(clear), 0.004, dead)))
+  g.add(makeInstanced(G.grave, graves.filter(clear), 0.006, dead))
   return g
 }
 
@@ -413,7 +492,7 @@ function buildClouds() {
       const m = new THREE.Matrix4().compose(d.multiplyScalar(R + 2.1 + rand() * 0.6), placeQ(d.clone().normalize(), rand() * 6), new THREE.Vector3(s, s * 0.7, s))
       items.push({ m, c: new THREE.Color('#fbf5ea') })
     }
-    const g = makeInstanced(geo, items, 0.01)
+    const g = makeInstanced(geo, items, 0.01, { ghost: '#2f4650' })
     g.userData.axis = new THREE.Vector3(rand() - 0.5, 1, rand() - 0.5).normalize()
     g.userData.speed = (k ? -1 : 1) * (0.025 + rand() * 0.02)
     return g
@@ -499,6 +578,16 @@ const G = {
   strap: new THREE.BoxGeometry(0.136, 0.016, 0.092).rotateZ(-0.75).translate(0, 0.2, 0),
   letter: new THREE.BoxGeometry(0.06, 0.04, 0.008).translate(0.085, 0.2, 0.03),
   eye: new THREE.BoxGeometry(0.018, 0.026, 0.006),
+  // dead world only
+  horn: new THREE.ConeGeometry(0.014, 0.07, 5).translate(0, 0.03, 0),
+  grin: mergeGeometries([-0.03, -0.015, 0, 0.015, 0.03].map((x, i) => new THREE.BoxGeometry(0.009, i % 2 ? 0.012 : 0.018, 0.004).translate(x, Math.abs(x) * 0.35, 0))),
+  wisp: new THREE.IcosahedronGeometry(0.018, 1),
+  grave: profile(0.03, (p) => {
+    p.moveTo(-0.05, 0)
+    p.lineTo(-0.05, 0.1)
+    p.absarc(0, 0.1, 0.05, Math.PI, 0, true)
+    p.lineTo(0.05, 0)
+  }, 0.004),
   // dog "Bơ"
   dBody: new THREE.BoxGeometry(0.08, 0.07, 0.15).translate(0, 0.085, 0),
   dHead: new THREE.BoxGeometry(0.08, 0.075, 0.075).translate(0, 0.14, 0.09),
@@ -572,57 +661,62 @@ function Messenger({ api }) {
       <mesh geometry={G.blob} position-y={0.004} renderOrder={1}>
         <meshBasicMaterial color="#1b1813" transparent opacity={0.28} depthWrite={false} />
       </mesh>
+      {/* will-o'-the-wisps circling the car, dead world only */}
+      {[0, 1, 2].map((i) => <mesh key={i} ref={set('wisp' + i)} geometry={G.wisp} material={hauntOnly(i === 1 ? '#8de8e0' : '#ff9df5', true)} />)}
       <group ref={set('car')}>
-        <T geo={G.carBody} color={RED} w={0.006} />
-        <T geo={G.carHood} color={RED} w={0.004} />
-        <T geo={G.carTail} color={RED} w={0.004} />
-        <mesh geometry={G.carSill} material={toon(CREAM)} />
+        <T geo={G.carBody} color={RED} ghost="#3a2a45" w={0.006} />
+        <T geo={G.carHood} color={RED} ghost="#3a2a45" w={0.004} />
+        <T geo={G.carTail} color={RED} ghost="#3a2a45" w={0.004} />
+        <mesh geometry={G.carSill} material={toon(CREAM, { ghost: '#8d7f96' })} />
         {[-1, 1].map((x) => (
           <group key={x}>
-            <T geo={G.carDoor} color={RED} position={[x * 0.125, 0, 0]} w={0.003} />
-            {[0.2, -0.2].map((z) => <T key={z} geo={G.carFender} color="#8f1d22" position={[x * 0.152, 0.058, z]} w={0.003} />)}
+            <T geo={G.carDoor} color={RED} ghost="#3a2a45" position={[x * 0.125, 0, 0]} w={0.003} />
+            {[0.2, -0.2].map((z) => <T key={z} geo={G.carFender} color="#8f1d22" ghost="#231829" position={[x * 0.152, 0.058, z]} w={0.003} />)}
             {/* round headlights in cream rims, little round tail lights */}
-            <T geo={G.carLampRim} color={CREAM} position={[x * 0.09, 0.142, 0.302]} w={0.003} />
-            <mesh geometry={G.carLamp} material={toon('#fff3c4', { emissive: '#9a8a50' })} position={[x * 0.09, 0.142, 0.318]} />
-            <T geo={G.carTailLamp} color="#ff5a4a" opts={{ emissive: '#7a1a14' }} position={[x * 0.098, 0.128, -0.31]} w={0.003} />
-            <T geo={G.carPost} color={CREAM} position={[x * 0.115, 0.194, 0.15]} rotation-x={-0.14} w={0.002} />
+            <T geo={G.carLampRim} color={CREAM} ghost="#8d7f96" position={[x * 0.09, 0.142, 0.302]} w={0.003} />
+            <mesh geometry={G.carLamp} material={toon('#fff3c4', { emissive: '#9a8a50', ghost: '#f0a0ff', glow: 1.2 })} position={[x * 0.09, 0.142, 0.318]} />
+            <T geo={G.carTailLamp} color="#ff5a4a" ghost="#d86bff" opts={{ emissive: '#7a1a14', glow: 1 }} position={[x * 0.098, 0.128, -0.31]} w={0.003} />
+            <T geo={G.carPost} color={CREAM} ghost="#8d7f96" position={[x * 0.115, 0.194, 0.15]} rotation-x={-0.14} w={0.002} />
           </group>
         ))}
-        <T geo={G.carGrille} color="#2b2622" position={[0, 0.118, 0.311]} w={0.002} />
-        {[-0.03, -0.01, 0.01, 0.03].map((x) => <mesh key={x} geometry={G.carBar} material={toon(CREAM)} position={[x, 0.118, 0.319]} />)}
-        <T geo={G.carBumper} color={CREAM} position={[0, 0.075, 0.318]} w={0.003} />
-        <T geo={G.carBumper} color={CREAM} position={[0, 0.075, -0.316]} w={0.003} />
-        <T geo={G.carSeat} color="#8a5a36" w={0.004} />
-        <T geo={G.carSeat} color="#8a5a36" position={[0, 0, -0.205]} w={0.004} />
-        <mesh geometry={G.carSteer} material={toon('#2b2622')} position={[0, 0.212, 0.112]} rotation-x={0.4} />
+        <T geo={G.carGrille} color="#2b2622" ghost="#120c17" position={[0, 0.118, 0.311]} w={0.002} />
+        {[-0.03, -0.01, 0.01, 0.03].map((x) => <mesh key={x} geometry={G.carBar} material={toon(CREAM, { ghost: '#8d7f96' })} position={[x, 0.118, 0.319]} />)}
+        <T geo={G.carBumper} color={CREAM} ghost="#8d7f96" position={[0, 0.075, 0.318]} w={0.003} />
+        <T geo={G.carBumper} color={CREAM} ghost="#8d7f96" position={[0, 0.075, -0.316]} w={0.003} />
+        <T geo={G.carSeat} color="#8a5a36" ghost="#4a3350" w={0.004} />
+        <T geo={G.carSeat} color="#8a5a36" ghost="#4a3350" position={[0, 0, -0.205]} w={0.004} />
+        <mesh geometry={G.carSteer} material={toon('#2b2622', { ghost: '#120c17' })} position={[0, 0.212, 0.112]} rotation-x={0.4} />
         <group position={[0, 0.194, 0.15]} rotation-x={-0.14}>
-          <T geo={G.carRail} color={CREAM} w={0.002} />
-          <mesh geometry={G.carGlass} material={toon('#bfe3ef', { transparent: 0.4 })} />
+          <T geo={G.carRail} color={CREAM} ghost="#8d7f96" w={0.002} />
+          <mesh geometry={G.carGlass} material={toon('#bfe3ef', { transparent: 0.4, ghost: '#7d4f94' })} />
         </group>
         {[[-0.155, 0.2], [0.155, 0.2], [-0.155, -0.2], [0.155, -0.2]].map(([x, z], i) => (
           <group key={i} ref={set('wheel' + i)} position={[x, 0.056, z]}>
-            <T geo={G.carTyre} color="#1f1d1a" w={0.004} />
-            <mesh geometry={G.carRim} material={toon(CREAM)} />
-            <mesh geometry={G.carCap} material={toon(RED)} />
+            <T geo={G.carTyre} color="#1f1d1a" ghost="#0f0b14" w={0.004} />
+            <mesh geometry={G.carRim} material={toon(CREAM, { ghost: '#8d7f96' })} />
+            <mesh geometry={G.carCap} material={toon(RED, { ghost: '#7a3f86' })} />
           </group>
         ))}
       </group>
       <group ref={set('body')}>
-        <group ref={set('legL')} position={[-0.032, 0.125, 0]}><T geo={G.leg} color={PANTS} w={0.006} /></group>
-        <group ref={set('legR')} position={[0.032, 0.125, 0]}><T geo={G.leg} color={PANTS} w={0.006} /></group>
-        <T geo={G.body} color={COAT} w={0.007} />
-        <T geo={G.strap} color="#5a3b26" w={0.003} />
-        <T geo={G.bag} color="#8a5a36" w={0.005} />
-        <T geo={G.letter} color="#f6efe0" w={0.003} />
-        <group ref={set('armL')} position={[-0.087, 0.25, 0]}><T geo={G.arm} color={COAT} w={0.006} /></group>
-        <group ref={set('armR')} position={[0.087, 0.25, 0]}><T geo={G.arm} color={COAT} w={0.006} /></group>
+        <group ref={set('legL')} position={[-0.032, 0.125, 0]}><T geo={G.leg} color={PANTS} ghost="#17131f" w={0.006} /></group>
+        <group ref={set('legR')} position={[0.032, 0.125, 0]}><T geo={G.leg} color={PANTS} ghost="#17131f" w={0.006} /></group>
+        <T geo={G.body} color={COAT} ghost="#3d2549" w={0.007} />
+        <T geo={G.strap} color="#5a3b26" ghost="#2a1b33" w={0.003} />
+        <T geo={G.bag} color="#8a5a36" ghost="#4a3350" w={0.005} />
+        <T geo={G.letter} color="#f6efe0" ghost="#f0b4ea" w={0.003} />
+        <group ref={set('armL')} position={[-0.087, 0.25, 0]}><T geo={G.arm} color={COAT} ghost="#3d2549" w={0.006} /></group>
+        <group ref={set('armR')} position={[0.087, 0.25, 0]}><T geo={G.arm} color={COAT} ghost="#3d2549" w={0.006} /></group>
         <group ref={set('head')}>
-          <T geo={G.head} color={SKIN} w={0.007} />
-          <T geo={G.hair} color={HAIR} w={0.004} />
-          <T geo={G.cap} color={CAP} w={0.005} />
-          <T geo={G.brim} color={CAP} w={0.004} />
-          <mesh geometry={G.eye} material={toon('#1b1813')} position={[-0.026, 0.32, 0.056]} />
-          <mesh geometry={G.eye} material={toon('#1b1813')} position={[0.026, 0.32, 0.056]} />
+          <T geo={G.head} color={SKIN} ghost="#6d6590" w={0.007} />
+          <T geo={G.hair} color={HAIR} ghost="#2a2038" w={0.004} />
+          <T geo={G.cap} color={CAP} ghost="#1d1526" w={0.005} />
+          <T geo={G.brim} color={CAP} ghost="#1d1526" w={0.004} />
+          {/* the haunted one: little horns, a wide stitched grin */}
+          {[-1, 1].map((x) => <mesh key={x} geometry={G.horn} material={hauntOnly('#e8dcf0')} position={[x * 0.045, 0.41, 0.01]} rotation={[-0.25, 0, x * -0.4]} />)}
+          <mesh geometry={G.grin} material={hauntOnly('#ff8df2', true)} position={[0, 0.284, 0.0565]} />
+          <mesh geometry={G.eye} material={toon('#1b1813', { ghost: '#ff8df2', glow: 1.6 })} position={[-0.026, 0.32, 0.056]} />
+          <mesh geometry={G.eye} material={toon('#1b1813', { ghost: '#ff8df2', glow: 1.6 })} position={[0.026, 0.32, 0.056]} />
         </group>
       </group>
     </group>
@@ -643,17 +737,17 @@ function Dog({ api }) {
         <meshBasicMaterial color="#1b1813" transparent opacity={0.25} depthWrite={false} />
       </mesh>
       <group ref={set('body')}>
-        <T geo={G.dBody} color={FUR} w={0.005} />
-        <T geo={G.dHead} color={FUR} w={0.005} />
-        <T geo={G.dSnout} color={BELLY} w={0.004} />
-        <mesh geometry={G.eye} material={toon(DARK)} position={[0, 0.142, 0.161]} scale={[1.2, 0.8, 1]} />
-        <mesh geometry={G.eye} material={toon(DARK)} position={[-0.022, 0.16, 0.128]} scale={0.8} />
-        <mesh geometry={G.eye} material={toon(DARK)} position={[0.022, 0.16, 0.128]} scale={0.8} />
-        <T geo={G.dEar} color={DARK} position={[-0.032, 0.19, 0.075]} w={0.003} />
-        <T geo={G.dEar} color={DARK} position={[0.032, 0.19, 0.075]} w={0.003} />
-        <group ref={set('tail')} position={[0, 0.11, -0.075]} rotation-x={-0.6}><T geo={G.dTail} color={FUR} w={0.003} /></group>
+        <T geo={G.dBody} color={FUR} ghost="#8b82a6" w={0.005} />
+        <T geo={G.dHead} color={FUR} ghost="#8b82a6" w={0.005} />
+        <T geo={G.dSnout} color={BELLY} ghost="#a79fc0" w={0.004} />
+        <mesh geometry={G.eye} material={toon(DARK, { ghost: '#1c1424' })} position={[0, 0.142, 0.161]} scale={[1.2, 0.8, 1]} />
+        <mesh geometry={G.eye} material={toon(DARK, { ghost: '#ff8df2', glow: 1.6 })} position={[-0.022, 0.16, 0.128]} scale={0.8} />
+        <mesh geometry={G.eye} material={toon(DARK, { ghost: '#ff8df2', glow: 1.6 })} position={[0.022, 0.16, 0.128]} scale={0.8} />
+        <T geo={G.dEar} color={DARK} ghost="#1c1424" position={[-0.032, 0.19, 0.075]} w={0.003} />
+        <T geo={G.dEar} color={DARK} ghost="#1c1424" position={[0.032, 0.19, 0.075]} w={0.003} />
+        <group ref={set('tail')} position={[0, 0.11, -0.075]} rotation-x={-0.6}><T geo={G.dTail} color={FUR} ghost="#8b82a6" w={0.003} /></group>
         {[[-0.025, 0.05], [0.025, 0.05], [-0.025, -0.05], [0.025, -0.05]].map(([x, z], i) => (
-          <group key={i} ref={set('leg' + i)} position={[x, 0.055, z]}><T geo={G.dLeg} color={i < 2 ? FUR : BELLY} w={0.003} /></group>
+          <group key={i} ref={set('leg' + i)} position={[x, 0.055, z]}><T geo={G.dLeg} color={i < 2 ? FUR : BELLY} ghost="#8b82a6" w={0.003} /></group>
         ))}
       </group>
     </group>
@@ -726,6 +820,7 @@ const easeOut = (t) => 1 - Math.pow(1 - t, 4)
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 // the opening: the dead planet turns at SPIN for about BOOT_HOLD seconds, then DIVE seconds down to the car.
 // The turn starts far enough back that it glides to a stop exactly at the hero view.
+const MOONLIGHT = new THREE.Color('#d9ccff'), RIM = new THREE.Color('#ff9a6a'), RIM_DEAD = new THREE.Color('#c04fe0')
 const BOOT_SUN = new THREE.Color('#ffe2c4')
 const SPIN = 0.9, DIVE = 2.6
 const SPIN_OUT = (SPIN * DIVE) / 2
@@ -737,6 +832,7 @@ export default function World() {
   const atmo = useRef()
   const sunRef = useRef()
   const hemiRef = useRef()
+  const rimRef = useRef()
   const api = useRef({ signs: [] })
   const { camera, raycaster, size } = useThree()
   const readKey = useScrollKey()
@@ -746,7 +842,7 @@ export default function World() {
   const flora = useMemo(buildFlora, [])
   const clouds = useMemo(buildClouds, [])
   const terrainMat = useMemo(() => toon('#ffffff', { vertexColors: true }), [])
-  const shell = useRef(), roadRef = useRef()
+  const shell = useRef(), roadRef = useRef(), treeRef = useRef()
   const whole = useMemo(() => [terrain, shell, roadRef], [])
 
   const walk = useRef({ dog: new THREE.Vector3(0.05, 1, 0.08).normalize(), dogV: 0, dogYaw: 0, dogPhase: 0, sun: null, sunT: 0, yaw: 0.5, v: 0, phase: 0, target: null, h: 0.035, autoYaw: 0 })
@@ -863,6 +959,13 @@ export default function World() {
       const a = state.reel.a
       k = { ...k, focus: lerp(k.focus, 1, a), d: lerp(k.d, 15, a), e: lerp(k.e, 0.05, a), x: lerp(k.x, 0, a), y: lerp(k.y, 0, a) }
     }
+    const gv = state.grove, ga = gv ? gv.a : 0
+    if (ga) {
+      // the haunted tree: start close on the burnt globe, then rise and back away as it grows
+      const p = gv.p, tall = size.width < size.height
+      k = { ...k, focus: lerp(k.focus, 1, ga), d: lerp(k.d, lerp(15, 19.5, smoothstep(p, 0.05, 0.75)), ga), e: lerp(k.e, 0.1, ga), x: lerp(k.x, tall ? 0 : 0.26, ga), y: lerp(k.y, 0, ga) }
+    }
+    w.lift = ga * lerp(0.6, 2.9, smoothstep(gv ? gv.p : 0, 0.05, 0.75))
     if (ip < 1) k = { ...k, focus: lerp(1, k.focus, ip), e: lerp(0.22, k.e, ip), x: lerp(0, k.x, ip), y: lerp(0, k.y, ip) }
     const inHero = k.name === 'hero'
     state.reveal = state.covered ? 0 : 1 // the cursor blob works in every chapter
@@ -873,7 +976,7 @@ export default function World() {
     const kk = keys.current
     const f = (kk.KeyW || kk.ArrowUp ? 1 : 0) - (kk.KeyS || kk.ArrowDown ? 1 : 0)
     const s = (kk.KeyD || kk.ArrowRight ? 1 : 0) - (kk.KeyA || kk.ArrowLeft ? 1 : 0)
-    if (inHero && (f || s)) {
+    if (inHero && !ga && (f || s)) {
       want = tmp.v.set(-Math.sin(yaw) * f + Math.cos(yaw) * s, 0, -Math.cos(yaw) * f - Math.sin(yaw) * s).normalize()
       w.target = null
       if (kk.ShiftLeft) speed = 2.2
@@ -883,7 +986,7 @@ export default function World() {
     // once you click or steer in the hero you roam freely; leave the hero and it resets,
     // so scrolling back up always lands on the same spot
     if (want && inHero) w.free = true
-    if (!inHero) w.free = false
+    if (!inHero || ga > 0.02) w.free = false
     if (!want && !(inHero && w.free)) {
       const ci = chapterOf(k.name0)
       const a = STOPS_S[ci] ?? 0, b = STOPS_S[ci + 1] ?? a
@@ -918,7 +1021,7 @@ export default function World() {
           // a three-quarter view in the hero
           const lc = rig.root.parent ? rig.root.parent.worldToLocal(tmp.b.copy(camera.position)) : tmp.b.copy(camera.position)
           lc.applyAxisAngle(UP, -w.spin) // ignore the opening turn, or the car would follow it
-          const face = Math.atan2(lc.x - rig.root.position.x, lc.z - rig.root.position.z) + (inHero ? -0.7 : 0)
+          const face = Math.atan2(lc.x, lc.z) + (inHero ? -0.7 : 0) - (gv ? (gv.p - 0.55) * 0.9 * ga : 0) // the camera's own swing round the tree stays a swing
           w.twist = (w.twist || 0) + Math.atan2(Math.sin(face - roadYaw), Math.cos(face - roadYaw)) * (1 - Math.pow(state.dead === 1 ? 0.001 : 0.08, dt))
         }
       }
@@ -1003,7 +1106,7 @@ export default function World() {
     const c = tmp.c.copy(UP).applyQuaternion(tmp.qi)
     w.h += (height(c) - w.h) * (1 - Math.pow(0.0001, dt))
     rig.root.position.set(0, R + w.h - 0.004, 0)
-    rig.root.rotation.y = w.yaw
+    rig.root.rotation.set(0, w.yaw, 0)
     const amt = clamp(w.v / 1.15, 0, 1.4)
     w.phase += w.v * dt * 13
     const sw = Math.sin(w.phase) * 0.75 * Math.min(1, amt)
@@ -1096,11 +1199,57 @@ export default function World() {
       dog.body.position.y = Math.abs(Math.sin(w.dogPhase)) * 0.015 * run
     }
 
+    // ---- the haunted tree has the pole: the car drives the loop round it, then picks the journey up again ----
+    if (treeRef.current) {
+      treeRef.current.quaternion.copy(P.quaternion).multiply(tmp.dq.setFromAxisAngle(UP, TREE_YAW))
+      treeRef.current.position.copy(UP).applyQuaternion(P.quaternion).multiplyScalar(R + 0.03)
+    }
+    const loopGoal = gv ? clamp((gv.p - 0.02) / 0.9, 0, 1) : 0
+    if (!gv) w.loop = undefined
+    else {
+      if (w.loop === undefined) w.loop = loopGoal
+      const was = w.loop
+      w.loop += (loopGoal - was) * (1 - Math.pow(0.003, dt))
+      if (w.loop > 0.9995 && loopGoal === 1) w.loop = 1
+      const L = tmp.L || (tmp.L = { at: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion() })
+      let h
+      if (w.loop < 1) {
+        loopAt(w.loop, L.at); loopAt(Math.min(1, w.loop + 0.012), L.a); loopAt(Math.max(0, w.loop - 0.012), L.b)
+        h = loopH(w.loop)
+      } else {
+        // waiting where the loop meets the road until the planet has turned that far
+        const s = Math.max(w.railSm ?? 0, LOOP_END_S)
+        pathAt(s, L.at); pathAt(s + 0.03, L.a); pathAt(s - 0.03, L.b)
+        h = Math.max(height(L.at), WATER)
+      }
+      L.at.applyQuaternion(P.quaternion)
+      L.a.sub(L.b).applyQuaternion(P.quaternion).addScaledVector(L.at, -L.a.dot(L.at)).normalize()
+      L.b.crossVectors(L.at, L.a)
+      L.q.setFromRotationMatrix(L.m.makeBasis(L.b, L.at, L.a)).multiply(tmp.dq.setFromAxisAngle(UP, -w.yaw))
+      for (const o of [rig.root, dog?.root]) if (o) { o.position.applyQuaternion(L.q).addScaledVector(L.at, h + 0.01 - w.h); o.quaternion.premultiply(L.q) }
+      const roll = ((w.loop - was) * LOOP.len * R) / 0.052
+      if (DRIVE) for (let i = 0; i < 4; i++) rig['wheel' + i].rotation.x += roll
+    }
+    {
+      // no road round the tree: the car goes cross-country, and the paved way starts again where it rejoins the journey
+      const q = w.loop ?? 0, out = smoothstep(ga, 0.0, 0.2)
+      road.setDrawRange(Math.round(LOOP_END * smoothstep(q, 0.0, 0.16) * out) * 6, Infinity)
+    }
+    for (let i = 0; i < 3; i++) {
+      const o = rig['wisp' + i], v = t * (0.8 + i * 0.25) + i * 2.1
+      o.position.set(Math.cos(v) * (0.34 + i * 0.05), 0.3 + i * 0.09 + Math.sin(v * 1.7) * 0.07, Math.sin(v) * 0.36)
+      o.scale.setScalar(0.75 + 0.3 * Math.sin(t * 5 + i))
+    }
+
+    rig.root.getWorldPosition(state.car || (state.car = new THREE.Vector3())) // a change of worlds spreads from here, see Reveal
+
     // ---- sun from Vietnam time ----
     if (!w.sun || t - w.sunT > 30) { w.sun = sunAt(vnHour()); w.sunT = t }
-    sunRef.current.color.lerp(state.dead === 1 ? BOOT_SUN : w.sun.color, 0.05)
-    sunRef.current.intensity = lerp(sunRef.current.intensity, state.dead === 1 ? 3 : w.sun.intensity, 0.05) // always well lit on the loading screen
-    hemiRef.current.intensity = lerp(hemiRef.current.intensity, state.dead === 1 || !w.sun.night ? 1.05 : 0.55, 0.05)
+    const hz = state.haunt > 0.5
+    sunRef.current.color.lerp(state.dead === 1 ? BOOT_SUN : hz ? MOONLIGHT : w.sun.color, 0.05)
+    sunRef.current.intensity = lerp(sunRef.current.intensity, state.dead === 1 ? 3 : hz ? 2.5 : w.sun.intensity, 0.05) // always well lit on the loading screen
+    hemiRef.current.intensity = lerp(hemiRef.current.intensity, state.dead === 1 || hz || !w.sun.night ? 1.05 : 0.55, 0.05)
+    rimRef.current.color.lerpColors(RIM, RIM_DEAD, state.haunt)
 
     api.current.signs.forEach((sg, i) => {
       if (!sg) return
@@ -1110,7 +1259,7 @@ export default function World() {
       sg.scale.y += (0.15 * sc - sg.scale.y) * 0.12
       sg.material.opacity = on ? 1 : 0.6
       // the hero only shows its own chapter sign, so nothing peeks out behind the car
-      sg.visible = (!inHero || on) && ip > 0.7
+      sg.visible = (!inHero || on) && ip > 0.7 && ga < 0.3
     })
 
     // click marker pulse
@@ -1119,11 +1268,11 @@ export default function World() {
     m.visible = !!w.target
     m.scale.setScalar(1 + Math.sin(m.userData.t * 6) * 0.15)
 
-    clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 && ip === 1 })
+    clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 && ip === 1 && ga < 0.5 })
 
     // atmosphere follows the hovered project colour
-    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set('#ff6a2a').multiplyScalar(smoothstep(state.shards, 0.45, 1)) // embers once the planet closes up
-    else atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
+    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set(state.theme === 'dead' ? '#ffcf9a' : '#ff6a2a').multiplyScalar(smoothstep(state.shards, 0.45, 1)) // embers once the planet closes up
+    else atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : hz ? '#a04fc8' : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
 
     // ---- camera ----
     sunRef.current.position.set(-4, 9, 6).applyAxisAngle(UP, w.spin) // the light turns with the view, so the planet seems to spin
@@ -1137,24 +1286,26 @@ export default function World() {
     const far = (R * size.height) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.24 * Math.min(size.width, size.height))
     d = lerp(far * (1 + 1.4 * (1 - easeOut(Math.min(1, bt / 1.4)))), d, ip)
     state.zoom = 48 / d
-    const cy = yaw + w.spin + state.pointer.x * 0.06
+    const cy = yaw + w.spin + state.pointer.x * 0.06 + (gv ? (gv.p - 0.55) * 0.9 * ga : 0)
     const ce = k.e - state.pointer.y * 0.04
     const T = tmp.T.set(0, R + w.h + 0.24, 0).multiplyScalar(1 - k.focus)
+    T.y += w.lift
     camera.position.set(T.x + Math.sin(cy) * Math.cos(ce) * d, T.y + Math.sin(ce) * d, T.z + Math.cos(cy) * Math.cos(ce) * d)
     camera.lookAt(T)
     const sx = portrait && k.name !== 'retro' ? 0 : k.x
     camera.setViewOffset(size.width, size.height, -sx * size.width * 0.5, k.y * size.height * 0.5, size.width, size.height)
     camera.updateMatrixWorld()
-    const hp = tmp.a.set(0, R + w.h + 0.52, 0).project(camera)
+    const hp = tmp.a.copy(rig.root.position).setLength(rig.root.position.length() + 0.52).project(camera)
     const cs = state.charScreen
     cs.x = (hp.x * 0.5 + 0.5) * size.width
     cs.y = (-hp.y * 0.5 + 0.5) * size.height
-    cs.vis = ip > 0.95 && d < 17 && Math.abs(hp.x) < 0.95 && hp.y < 0.92 && hp.y > -0.9
+    cs.vis = ip > 0.95 && ga < 0.15 && d < 17 && Math.abs(hp.x) < 0.95 && hp.y < 0.92 && hp.y > -0.9
   })
 
   return (
     <>
       <ReelOrbit />
+      <GroveTree stand={treeRef} />
       <Reveal root={planet} mat={terrainMat} />
       <group ref={planet}>
         <Crystals terrain={planetGeo} terrainMat={terrainMat} road={road} roadMat={roadMat} flora={flora} whole={whole} />
@@ -1172,7 +1323,7 @@ export default function World() {
       <Dog api={api} />
       <hemisphereLight ref={hemiRef} args={['#fff3dd', '#4a3b2a', 1.05]} />
       <directionalLight ref={sunRef} position={[-4, 9, 6]} intensity={2.7} color="#fff1d8" />
-      <directionalLight position={[5, -2, -6]} intensity={1.1} color="#ff9a6a" />
+      <directionalLight ref={rimRef} position={[5, -2, -6]} intensity={1.1} color="#ff9a6a" />
       <mesh scale={R * 1.09}>
         <sphereGeometry args={[1, 48, 32]} />
         <shaderMaterial

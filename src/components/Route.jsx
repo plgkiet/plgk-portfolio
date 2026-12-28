@@ -81,6 +81,26 @@ function roundPath(p, a0, a1) {
   return d
 }
 
+// Points along the path as [distance, x, y], worked out here: asking the SVG for hundreds of points
+// (getPointAtLength) froze the page for half a second on every rebuild.
+function flatten(d) {
+  const out = []
+  let x = 0, y = 0, s = 0
+  const to = (nx, ny) => { s += Math.hypot(nx - x, ny - y); x = nx; y = ny; out.push([s, x, y]) }
+  for (const [, c, args] of d.matchAll(/([MLC])([^MLC]*)/g)) {
+    const n = args.trim().split(/\s+/).map(Number)
+    if (c === 'M') { [x, y] = n; out.push([0, x, y]); continue }
+    const x0 = x, y0 = y
+    const [x1, y1, x2, y2, x3, y3] = c === 'C' ? n : [x0 + (n[0] - x0) / 3, y0 + (n[1] - y0) / 3, x0 + ((n[0] - x0) * 2) / 3, y0 + ((n[1] - y0) * 2) / 3, n[0], n[1]]
+    const N = Math.max(2, Math.ceil((Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2)) / 6))
+    for (let i = 1; i <= N; i++) {
+      const t = i / N, u = 1 - t, a = u * u * u, b = 3 * u * u * t, e = 3 * u * t * t, f = t * t * t
+      to(a * x0 + b * x1 + e * x2 + f * x3, a * y0 + b * y1 + e * y2 + f * y3)
+    }
+  }
+  return out
+}
+
 const STACK = ['React', 'Three.js', 'React Three Fiber', 'GLSL', 'Rapier', 'Node.js', 'WebSocket', 'Vite', 'TypeScript', 'GSAP', 'Blender', 'PostgreSQL']
 
 export default function Route({ items }) {
@@ -135,19 +155,22 @@ export default function Route({ items }) {
       line.current.setAttribute('d', d)
       L = line.current.getTotalLength()
       line.current.style.strokeDasharray = `${L} ${L}`
-      samples = []
-      for (let s = 0; s <= L; s += 6) samples.push([s, line.current.getPointAtLength(s).y])
+      samples = flatten(d)
+      const k = L / samples[samples.length - 1][0] // chords run a hair short of the curve
+      for (const p of samples) p[0] *= k
     }
     const tick = () => {
       if (samples.length) {
         const top = sec.current.getBoundingClientRect().top
         const target = innerHeight * 0.62 - top
         let len = L
-        for (const [s, y] of samples) if (y > target) { len = s; break }
+        for (const [s, , y] of samples) if (y > target) { len = s; break }
         cur += (len - cur) * 0.1
         line.current.style.strokeDashoffset = `${L - cur}`
-        const p = line.current.getPointAtLength(Math.max(0.1, cur))
-        tip.current.setAttribute('transform', `translate(${p.x} ${p.y})`)
+        let i = 1
+        while (i < samples.length - 1 && samples[i][0] < cur) i++
+        const a = samples[i - 1], b = samples[i], t = clamp((cur - a[0]) / (b[0] - a[0] || 1), 0, 1)
+        tip.current.setAttribute('transform', `translate(${a[1] + (b[1] - a[1]) * t} ${a[2] + (b[2] - a[2]) * t})`)
         tip.current.style.opacity = cur > 4 && cur < L - 4 ? 1 : 0
       }
       raf = requestAnimationFrame(tick)

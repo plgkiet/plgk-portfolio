@@ -47,15 +47,16 @@ void main(){
   float shade = dot(g, normalize(vec2(-1.0, 1.0))) * uShade;
   float lum = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
   col.rgb *= 1.0 + clamp(shade, -0.45, 0.45) * (1.0 - smoothstep(0.75, 0.97, lum));
-  gl_FragColor = col;
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  gl_FragColor = col; // already in screen colours, see rt below
 }`
 
 export default function Sheet() {
   const { gl, scene, camera, size, pointer } = useThree()
   const s = useMemo(() => {
-    const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType })
+    const rt = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType, colorSpace: THREE.SRGBColorSpace })
+    // Materials must come out exactly as they do straight to the screen (the dead world writes its colours after
+    // the sRGB step), or the planet turns pale whenever the sheet is on. This flag makes three.js encode into it.
+    rt.isXRRenderTarget = true
     const mk = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false })
     const trail = [mk(), mk()]
     const quad = new THREE.PlaneGeometry(2, 2)

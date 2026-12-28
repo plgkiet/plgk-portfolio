@@ -59,12 +59,12 @@ function CrtFilter() {
 
 const HUD = ['REC ●', 'SIG 98%', 'TRK 04', 'PAL', 'SP', 'CH+', 'VHS', 'AUTO']
 
-export default function Retro() {
+export default function Retro({ theme }) {
   const sec = useRef()
   const bar = useRef()
   const view = useRef()
   const track = useRef()
-  const deskCv = useRef()
+  const redo = useRef()
   const [on, setOn] = useState(false)
   const [bw, setBw] = useState(false)
   const [ch, setCh] = useState(0)
@@ -73,31 +73,64 @@ export default function Retro() {
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setOn(true), { threshold: 0.2 })
     io.observe(sec.current.querySelector('.crt'))
-    let raf, last = -1, desk = null, live = false, dead = false, asked = 0
+    let raf, last = -1, desk = null, live = false, dead = false, asked = 0, building = false, due = 0
+    const kept = {} // one desk per theme, so going back and forth only swaps canvases
+    const rest = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 30)))
     const pin = sec.current.querySelector('.retro__pin')
     const stage = sec.current.querySelector('.retro__stage')
     const crt = sec.current.querySelector('.crt')
     const glass = sec.current.querySelector('.crt__screen')
     // layout box of the screen inside the stage; offsets ignore the transform we put on it
     const box = () => ({ w: crt.offsetWidth, h: crt.offsetHeight, cx: crt.offsetLeft + crt.offsetWidth / 2, cy: crt.offsetTop + crt.offsetHeight / 2, sw: stage.clientWidth, sh: stage.clientHeight })
+    const show = (next, theme) => {
+      const old = desk
+      if (old === next) return
+      desk = next
+      next.redraw()
+      stage.prepend(next.cv)
+      if (old) {
+        old.cv.remove()
+        if (innerWidth < 760) { delete kept[theme === 'dead' ? 'live' : 'dead']; old.dispose() } // phones: spare the memory
+      }
+    }
+    // the desk is built for one theme; when that changes a new one is made on its own canvas and swapped in
     const build = async () => {
+      if (building) return
+      building = true
+      const theme = state.theme, cv = document.createElement('canvas')
+      cv.className = 'desk'; cv.setAttribute('aria-hidden', 'true')
       try {
-        const { createDesk, quadMatrix } = await import('../desk.js')
+        if (theme === 'dead') await document.fonts.load("50px 'Jacquard 24'").catch(() => {})
+        const { createDesk, quadMatrix, warmDesk } = await import('../desk.js')
+        await warmDesk(theme === 'dead', rest)
         if (dead) return
-        desk = createDesk(deskCv.current)
-        desk.quad = quadMatrix
-        await desk.ready(box())
-        if (dead) return
+        const next = createDesk(cv, theme === 'dead')
+        next.quad = quadMatrix
+        next.cv = cv
+        await next.ready(box())
+        if (dead) return next.dispose()
+        kept[theme] = next
+        show(next, theme)
         live = true
         stage.classList.add('has-desk')
       } catch (e) {
         console.warn('desk unavailable, showing the plain screen', e) // the section still works without it
       }
+      building = false
+      if (!dead && live && state.theme !== theme) redo.current() // flipped again meanwhile
+    }
+    // a new desk waits until the planet has finished turning, unless you are already on your way to it
+    redo.current = () => {
+      due = 0
+      if (!live) return
+      if (kept[state.theme]) show(kept[state.theme], state.theme)
+      else due = performance.now() + 2600
     }
     const f = () => {
       const r = pin.getBoundingClientRect()
       // the opening has the GPU to itself; the desk is built once the planet has landed
       if (!asked && state.intro === 1 && state.introStart >= 0) { asked = 1; setTimeout(() => (window.requestIdleCallback || setTimeout)(build), 3500) }
+      if (due && (performance.now() > due || (r.top < innerHeight * 1.5 && r.bottom > 0))) { due = 0; build() }
       const zoomLen = ZOOM * innerHeight
       const p = Math.min(1, Math.max(0, (-r.top - zoomLen) / (r.height - innerHeight - zoomLen)))
       const near = r.top < innerHeight && r.bottom > 0
@@ -130,8 +163,10 @@ export default function Retro() {
       raf = requestAnimationFrame(f)
     }
     f()
-    return () => { io.disconnect(); cancelAnimationFrame(raf); state.retro = null; dead = true; desk?.dispose() }
+    return () => { io.disconnect(); cancelAnimationFrame(raf); state.retro = null; dead = true; desk?.cv.remove(); Object.values(kept).forEach((d) => d.dispose()) }
   }, [])
+  const was = useRef(theme)
+  useEffect(() => { if (was.current !== theme) { was.current = theme; redo.current?.() } }, [theme])
 
   const open = (p) => dispatchEvent(new CustomEvent('plgk:open', { detail: p.id }))
   const cur = projects[ch - 1]
@@ -142,7 +177,6 @@ export default function Retro() {
       <Chapter scene="retro" />
       <div className="retro__pin" style={{ height: `${100 + ZOOM * 100 + projects.length * 45}vh` }}>
         <div className="retro__stage">
-          <canvas className="desk" ref={deskCv} aria-hidden />
           <div className="crt">
             <div className="crt__screen">
               <div className="crt__content">
