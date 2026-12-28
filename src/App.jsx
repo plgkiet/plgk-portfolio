@@ -6,12 +6,13 @@ import Loader from './components/Loader.jsx'
 import WorkOrbit from './components/WorkOrbit.jsx'
 import Route from './components/Route.jsx'
 import Retro from './components/Retro.jsx'
+import Recital from './components/Recital.jsx'
 import { Grove } from './components/Grove.jsx'
 import { Chapter, Speech, ChapterRail } from './components/Story.jsx'
 import { Zoom, Timeline, Parade, Artboard, defaultStampArt } from './components/Extras.jsx'
 import { projects, platforms, graphic, links } from './data/projects.js'
 import { logoPath, LOGO_VB_W, LOGO_VB_H } from './logo.js'
-import { state } from './state.js'
+import { state, WORLDS, DIVE } from './state.js'
 
 const Mark = ({ className }) => (
   <svg className={className} viewBox={`0 0 ${LOGO_VB_W} ${LOGO_VB_H}`} fillRule="evenodd" aria-label="plgk">
@@ -77,40 +78,41 @@ function Cursor() {
   )
 }
 
-// Two worlds, one switch. The page grows (or loses) the haunted tree, so hold on to what you were looking at.
+// Two worlds, one switch. Some sections differ in height, so hold on to what you were looking at.
 function useTheme() {
   const [theme, setTheme] = useState(state.theme)
   const hold = useRef(null)
-  const flip = useCallback(() => {
-    const mid = innerHeight / 2
-    const el = [...document.querySelectorAll('[data-scene]')].filter((e) => e.getBoundingClientRect().top <= mid).pop()
-    const inGrove = document.querySelector('.grove')?.getBoundingClientRect()
-    hold.current = inGrove && inGrove.top < mid && inGrove.bottom > mid ? { top: true } : el && { el, y: el.getBoundingClientRect().top }
-    const next = state.theme === 'dead' ? 'live' : 'dead'
+  const wear = useCallback((next) => {
     state.theme = next
     document.documentElement.dataset.theme = next
     try { localStorage.setItem('plgk-theme', next) } catch { /* fine, it just won't be remembered */ }
     setTheme(next)
   }, [])
+  const flip = useCallback(() => {
+    const mid = innerHeight / 2
+    const el = [...document.querySelectorAll('[data-scene]')].filter((e) => e.getBoundingClientRect().top <= mid).pop()
+    hold.current = el && { el, y: el.getBoundingClientRect().top }
+    wear(state.theme === 'dead' ? 'live' : 'dead')
+  }, [wear])
   useLayoutEffect(() => {
     const h = hold.current
     hold.current = null
     if (!h) return
-    const y = h.top ? 0 : scrollY + h.el.getBoundingClientRect().top - h.y
+    const y = scrollY + h.el.getBoundingClientRect().top - h.y
     if (Math.abs(y - scrollY) < 1) return
     window.__lenis?.resize()
     window.__lenis?.scrollTo(y, { immediate: true, force: true })
   }, [theme])
-  return [theme, flip]
+  return [theme, flip, wear]
 }
 
 function ThemeSwitch({ theme, flip }) {
   const dead = theme === 'dead'
   return (
-    <button className="tswitch mono" role="switch" aria-checked={dead} aria-label="Underworld" onClick={flip}>
-      <span className={dead ? '' : 'is-on'}>Overworld</span>
+    <button className="tswitch mono" role="switch" aria-checked={dead} aria-label={WORLDS.dead} onClick={flip}>
+      <span className={dead ? '' : 'is-on'}>{WORLDS.live}</span>
       <i aria-hidden><b /></i>
-      <span className={dead ? 'is-on' : ''}>Underworld</span>
+      <span className={dead ? 'is-on' : ''}>{WORLDS.dead}</span>
     </button>
   )
 }
@@ -409,7 +411,7 @@ function Letter({ dead }) {
           </div>
           <div className="env__front">
             {dead && <><Web /><Roots /><svg className="env__lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path className="is-burn" d="M0 0L50 46L100 0" /><path d="M0 100L44 46M100 100L56 46" /></svg></>}
-            <span className="mono">{dead ? 'To: whoever is left · From: PLGK · Underworld post' : 'To: you · From: PLGK · PLGK Portfolio'}</span>
+            <span className="mono">{dead ? 'To: whoever is left · From: PLGK · Lacrimosa post' : 'To: you · From: PLGK · PLGK Portfolio'}</span>
           </div>
           <div className="env__flap">
             {dead && <>
@@ -455,7 +457,7 @@ function Progress() {
 
 const caps = [
   ['REAL-TIME 3D', 'R3F · drei · GLSL', '3D scenes, shaders, lighting, draw-call budgets for the browser.'],
-  ['GAMEPLAY', 'FPS · Racing · Horror', 'First-person controls, enemy AI, game loops, inventories.'],
+  ['GAMEPLAY', 'FPS · Racing · Simulation', 'First-person controls, enemy AI, game loops, inventories.'],
   ['PHYSICS', 'BVH · Custom · Rapier', 'Triangle-mesh collision, hand-written car physics, headless simulation.'],
   ['MULTIPLAYER', 'PartyKit · WebSocket', 'Realtime rooms, LAN hosting, state sync.'],
   ['DATA & IOT', 'React Query · antd', 'Monitoring dashboards, permissions and i18n for enterprise systems.'],
@@ -468,7 +470,7 @@ export default function App() {
   const [scene, setScene] = useState(false)
   const drawn = useCallback(() => setScene(true), [])
   useReveal(scene)
-  const [theme, flip] = useTheme()
+  const [theme, flip, wear] = useTheme()
 
   useEffect(() => {
     const lenis = new Lenis({ lerp: 0.09, smoothWheel: true })
@@ -485,11 +487,25 @@ export default function App() {
     return () => { cancelAnimationFrame(raf); lenis.destroy(); document.removeEventListener('click', anchor) }
   }, [])
 
+  // the page stays put, at the top, until the loading is over and the camera has come down to the first page
+  useLayoutEffect(() => {
+    const el = document.documentElement
+    history.scrollRestoration = 'manual'
+    el.classList.add('is-locked')
+    scrollTo(0, 0)
+    return () => el.classList.remove('is-locked')
+  }, [])
+  useEffect(() => {
+    if (!ready) { window.__lenis?.stop(); return }
+    const id = setTimeout(() => { document.documentElement.classList.remove('is-locked'); window.__lenis?.resize(); window.__lenis?.start() }, DIVE * 1000)
+    return () => clearTimeout(id)
+  }, [ready])
+
   const ticker = ['REACT', 'THREE.JS', 'WEBGL', 'GAMES', 'SHADERS', 'MULTIPLAYER', 'MOTION', 'DIGITAL TWINS']
 
   return (
     <div className={`app ${ready ? 'is-ready' : ''}`}>
-      <Loader onDone={done} onDrawn={drawn} />
+      <Loader onPick={wear} onDone={done} onDrawn={drawn} />
       {/* nothing else is built while the logo draws, so the drawing stays smooth */}
       {scene && <>
       <Scene />
@@ -544,15 +560,15 @@ export default function App() {
           </div>
         </div>
 
-        {theme === 'dead' && <Grove />}
+        <Grove theme={theme} />
 
         <section className="about" id="about" data-scene="about">
           <Chapter scene="about" />
           <div className="panel">
           <span className="mono" data-reveal>[ 01 — ABOUT ]</span>
-          <SplitWords text="I'm plgk, a coder who turns the browser into a playground. Shooters, drift racers, horror games, concerts and 3D towers: I build it all with React and Three.js, then bring the same care to enterprise platforms for IoT, smart buildings and smart cities." />
+          <SplitWords text="I'm plgk, a coder who turns the browser into a playground. Shooters, drift racers, concerts and 3D towers: I build it all with React and Three.js, then bring the same care to enterprise platforms for IoT, smart buildings and smart cities." />
           <div className="stats">
-            {[['09', '3D web projects'], ['07', 'Enterprise platforms'], ['04', 'Browser games'], ['∞', 'Frames per second, ideally']].map(([n, l]) => (
+            {[[String(projects.length).padStart(2, '0'), '3D web projects'], ['07', 'Enterprise platforms'], ['03', 'Browser games'], ['∞', 'Frames per second, ideally']].map(([n, l]) => (
               <div className="stat" key={l} data-reveal>
                 <b>{n}</b>
                 <span className="mono">{l}</span>
@@ -586,6 +602,7 @@ export default function App() {
         </section>
 
         <Retro theme={theme} />
+        <Recital dead={theme === 'dead'} />
 
         <section className="graphic" data-scene="graphic">
           <Chapter scene="graphic" />

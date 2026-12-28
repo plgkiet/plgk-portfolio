@@ -4,8 +4,7 @@ import * as THREE from 'three'
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { projects } from '../data/projects.js'
-import { state, CREAM, BOOT_HOLD } from '../state.js'
+import { state, CREAM, BOOT_HOLD, DIVE } from '../state.js'
 import { chapters, chapterOf } from '../story.js'
 import { ReelOrbit } from './Extras.jsx'
 import Reveal, { onlyIn, haunted } from './Reveal.jsx'
@@ -37,8 +36,8 @@ const simplex = new SimplexNoise({ random: rand })
 
 const SPAWN = new THREE.Vector3(0, 1, 0)
 // invisible waypoints that shape the road and the clearings (nothing is drawn on them), fibonacci-ish spread
-const SITES = projects.map((_, i) => {
-  const y = 0.78 - i * (1.62 / (projects.length - 1))
+const SITES = Array.from({ length: 9 }, (_, i) => { // the map is drawn for nine, however many projects there are
+  const y = 0.78 - i * (1.62 / 8)
   const r = Math.sqrt(1 - y * y)
   const th = -Math.PI / 2 + i * 2.39996
   return new THREE.Vector3(r * Math.cos(th), y, r * Math.sin(th)).normalize()
@@ -438,6 +437,10 @@ function makeInstanced(geo, items, w, opts = {}) {
   return g
 }
 
+// at the last stop the car faces you down the line of the road: nothing may grow in between
+const LAST = PATH[PATH.length - 1], ONWARD = LAST.clone().sub(PATH[PATH.length - 4]).normalize(), ASIDE = new THREE.Vector3().crossVectors(LAST, ONWARD).normalize()
+const inFarewell = (d) => { const a = d.dot(ONWARD); return d.dot(LAST) > 0.7 && a > -0.03 && Math.abs(d.dot(ASIDE)) < 0.17 }
+
 function buildFlora() {
   const trunk = new THREE.CylinderGeometry(0.018, 0.026, 0.12, 5).translate(0, 0.06, 0)
   const round = new THREE.IcosahedronGeometry(0.1, 0).translate(0, 0.19, 0)
@@ -469,11 +472,19 @@ function buildFlora() {
     const s = 0.75 + rand() * 0.5
     graves.push({ m: new THREE.Matrix4().compose(surface(d, 0.012), placeQ(d, rand() * 6.28).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.35))), new THREE.Vector3(s, s, s)), c: new THREE.Color('#5f7f8a').offsetHSL(0, 0, (rand() - 0.5) * 0.12) })
   }
+  const at = new THREE.Vector3()
+  for (const list of [trunks, rounds, pines, rocks, graves, ...claws]) list.splice(0, Infinity, ...list.filter(({ m }) => !inFarewell(at.setFromMatrixPosition(m).normalize())))
+  OBST.splice(0, Infinity, ...OBST.filter((o) => !inFarewell(o.dir)))
   // nothing dead stands on the loop, or among the big tree's roots
   const clear = ({ m }) => { const d = new THREE.Vector3().setFromMatrixPosition(m).normalize(); return !nearLoop(d) && d.angleTo(UP) > 0.42 }
   const g = new THREE.Group()
   const live = { only: 'live' }, dead = { only: 'dead' }
-  g.add(makeInstanced(trunk, trunks, 0.007, live), makeInstanced(round, rounds, 0.008, live), makeInstanced(pine, pines, 0.008, live), makeInstanced(rock, rocks, 0.008))
+  // the living woods at the top step down into the ground while the great tree is up
+  const aside = (g.userData.aside = new THREE.Group()); g.add(aside)
+  for (const [geo, list, w] of [[trunk, trunks, 0.007], [round, rounds, 0.008], [pine, pines, 0.008]]) {
+    g.add(makeInstanced(geo, list.filter(clear), w, live)); aside.add(makeInstanced(geo, list.filter((o) => !clear(o)), w, live))
+  }
+  g.add(makeInstanced(rock, rocks, 0.008))
   claws.forEach((items, i) => g.add(makeInstanced(buildSmallTree(5 + i), items.filter(clear), 0.004, dead)))
   g.add(makeInstanced(G.grave, graves.filter(clear), 0.006, dead))
   return g
@@ -513,7 +524,7 @@ function profile(width, draw, bevel = 0.007) {
     .rotateY(-Math.PI / 2)
 }
 
-const G = {
+export const G = {
   // open-top two-row roadster (front = +z): driver up front, Bơ in the back
   carBody: profile(0.25, (p) => {
     p.moveTo(-0.3, 0.085)
@@ -821,8 +832,9 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) 
 // the opening: the dead planet turns at SPIN for about BOOT_HOLD seconds, then DIVE seconds down to the car.
 // The turn starts far enough back that it glides to a stop exactly at the hero view.
 const MOONLIGHT = new THREE.Color('#d9ccff'), RIM = new THREE.Color('#ff9a6a'), RIM_DEAD = new THREE.Color('#c04fe0')
+const NOON = new THREE.Color('#fff1d8')
 const BOOT_SUN = new THREE.Color('#ffe2c4')
-const SPIN = 0.9, DIVE = 2.6
+const SPIN = 0.9
 const SPIN_OUT = (SPIN * DIVE) / 2
 
 export default function World() {
@@ -959,12 +971,15 @@ export default function World() {
       const a = state.reel.a
       k = { ...k, focus: lerp(k.focus, 1, a), d: lerp(k.d, 15, a), e: lerp(k.e, 0.05, a), x: lerp(k.x, 0, a), y: lerp(k.y, 0, a) }
     }
+    // under the piano's rock: already where The Sketches wants it, only below the screen, rising as the page moves down
+    if (state.recital) { k = Object.assign(k, KEYS.graphic); k.y = -2.5 * (1 - state.recital.t); if (size.width < size.height) k.x = 0 }
     const gv = state.grove, ga = gv ? gv.a : 0
     if (ga) {
       // the haunted tree: start close on the burnt globe, then rise and back away as it grows
       const p = gv.p, tall = size.width < size.height
       k = { ...k, focus: lerp(k.focus, 1, ga), d: lerp(k.d, lerp(15, 19.5, smoothstep(p, 0.05, 0.75)), ga), e: lerp(k.e, 0.1, ga), x: lerp(k.x, tall ? 0 : 0.26, ga), y: lerp(k.y, 0, ga) }
     }
+    { const down = smoothstep(ga, 0, 0.6); flora.userData.aside.scale.setScalar(1 - 0.2 * down); flora.userData.aside.visible = down < 1 }
     w.lift = ga * lerp(0.6, 2.9, smoothstep(gv ? gv.p : 0, 0.05, 0.75))
     if (ip < 1) k = { ...k, focus: lerp(1, k.focus, ip), e: lerp(0.22, k.e, ip), x: lerp(0, k.x, ip), y: lerp(0, k.y, ip) }
     const inHero = k.name === 'hero'
@@ -1245,10 +1260,10 @@ export default function World() {
 
     // ---- sun from Vietnam time ----
     if (!w.sun || t - w.sunT > 30) { w.sun = sunAt(vnHour()); w.sunT = t }
-    const hz = state.haunt > 0.5
-    sunRef.current.color.lerp(state.dead === 1 ? BOOT_SUN : hz ? MOONLIGHT : w.sun.color, 0.05)
-    sunRef.current.intensity = lerp(sunRef.current.intensity, state.dead === 1 ? 3 : hz ? 2.5 : w.sun.intensity, 0.05) // always well lit on the loading screen
-    hemiRef.current.intensity = lerp(hemiRef.current.intensity, state.dead === 1 || hz || !w.sun.night ? 1.05 : 0.55, 0.05)
+    const hz = state.haunt > 0.5, day = ga > 0.3 && !hz && state.dead !== 1 // the great tree has its own sun, whatever the hour
+    sunRef.current.color.lerp(state.dead === 1 ? BOOT_SUN : hz ? MOONLIGHT : day ? NOON : w.sun.color, 0.05)
+    sunRef.current.intensity = lerp(sunRef.current.intensity, state.dead === 1 ? 3 : hz ? 2.5 : day ? 2.1 : w.sun.intensity, 0.05) // always well lit on the loading screen
+    hemiRef.current.intensity = lerp(hemiRef.current.intensity, state.dead === 1 || hz || !w.sun.night ? 1.05 : day ? 0.7 : 0.55, 0.05)
     rimRef.current.color.lerpColors(RIM, RIM_DEAD, state.haunt)
 
     api.current.signs.forEach((sg, i) => {

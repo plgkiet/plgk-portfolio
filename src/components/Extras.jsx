@@ -50,7 +50,7 @@ function Odo({ value }) {
 
 const STOPS = [
   { n: '07', label: 'Platforms', title: 'In the enterprise.', text: 'Smart buildings, smart cities, IoT monitoring, procurement and node operations. Systems people use all day.' },
-  { n: '04', label: 'Games', title: 'In the arcade.', text: 'A browser shooter, a multiplayer drift racer, a horror game and a 938 battlefield.' },
+  { n: '03', label: 'Games', title: 'In the arcade.', text: 'A browser shooter, a multiplayer drift racer and a 938 battlefield.' },
   { n: String(projects.length).padStart(2, '0'), label: 'Worlds', title: 'In the browser.', text: 'Concerts, towers, travel maps and an office full of agents, all running on WebGL.' },
   { n: '∞', label: 'Next', title: 'Your project goes here.', text: 'Games, 3D experiences, interactive stories, dashboards that feel alive.' },
 ]

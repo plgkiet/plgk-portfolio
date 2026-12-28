@@ -16,7 +16,7 @@ export function rng(seed) {
 }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 
-function weaver() {
+export function weaver() {
   const pos = [], nor = [], cen = [], born = [], idx = []
   // a tapered tube through `pts`; radius(t) and birth(t) with t = 0 → 1 along it
   const tube = (pts, radius, birth, sides) => {

@@ -29,15 +29,6 @@ export const projects = [
     stack: ['React', 'R3F', 'Pointer lock', 'Storytelling'],
   },
   {
-    id: 'ho-so-di-thuong',
-    title: 'Hồ Sơ Dị Thường',
-    kind: 'Horror game',
-    year: '2026',
-    accent: '#8fd36a',
-    desc: "A first-person horror game, Season 1. Find the case-file pages around the banyan tree, the Sơn Quân shrine and the graveyard; the Follower only moves when you look away. Flashlight, lime powder, will-o'-the-wisps.",
-    stack: ['R3F', 'Postprocessing', 'AI behaviour', 'Audio'],
-  },
-  {
     id: 'hvc-concert',
     title: 'HVC · UNFOLD',
     kind: '3D concert',

@@ -3,7 +3,7 @@
 export const chapters = [
   { scene: 'hero', side: 'l', title: ['PLGK', 'Portfolio'], line: 'There is a letter to deliver. The messenger just woke up.', speech: "Hi! I'm the PLGK messenger. Click anywhere and I'll walk there." },
   { scene: 'about', side: 'l', title: ['The', 'writer'], line: 'Before we set off, meet the one who wrote it.', speech: 'The letter is from Kiet, a coder who loves building worlds.' },
-  { scene: 'work', side: 'l', title: ['Nine', 'worlds'], line: 'Nine worlds, all built to be explored.', speech: "Hover a project name to take a peek!", touch: 'Tap a project name to open it!' },
+  { scene: 'work', side: 'l', title: ['Eight', 'worlds'], line: 'Eight worlds, all built to be explored.', speech: "Hover a project name to take a peek!", touch: 'Tap a project name to open it!' },
   { scene: 'caps', side: 'l', title: ['The', 'road'], line: 'The road between those worlds is paved with skills.', speech: null },
   { scene: 'platforms', side: 'r', title: ['The', 'cities'], line: 'Further out are the big cities, where thousands of people work every day.', speech: 'Out there are some seriously big enterprise systems.' },
   { scene: 'retro', side: 'l', title: ['The', 'archive'], line: 'Every world was recorded, and still plays on the iPad on my desk.', speech: null },

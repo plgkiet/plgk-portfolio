@@ -259,10 +259,10 @@ const DEAD_CODE = [
   [1, ['#d6d2c8', '})']],
   [0],
   [1, ['#c792ea', 'return '], ['#d6d2c8', '(']],
-  [2, ['#f07178', '<Underworld'], ['#ffcb6b', ' graves'], ['#d6d2c8', '={'], ['#f78c6c', '46'], ['#d6d2c8', '}'], ['#f07178', '>']],
+  [2, ['#f07178', '<Lacrimosa'], ['#ffcb6b', ' graves'], ['#d6d2c8', '={'], ['#f78c6c', '46'], ['#d6d2c8', '}'], ['#f07178', '>']],
   [3, ['#f07178', '<Messenger'], ['#ffcb6b', ' horns'], ['#f07178', ' />']],
   [3, ['#f07178', '<Dog'], ['#ffcb6b', ' stillGoodBoy'], ['#f07178', ' />']],
-  [2, ['#f07178', '</Underworld>']],
+  [2, ['#f07178', '</Lacrimosa>']],
   [1, ['#d6d2c8', ')']],
   [0, ['#d6d2c8', '}']],
 ]
@@ -417,7 +417,7 @@ const cardTex = () => paint(1300, 850, (x, w, h) => {
   x.strokeStyle = CREAM; x.lineWidth = 5; planet(x, 1075, 560, 78, true)
   x.fillStyle = CREAM; x.font = "800 64px 'Archivo', sans-serif"; x.fillText('PLGK-2026', 44, 556, 330)
   x.fillStyle = PINK; x.font = "500 26px 'JetBrains Mono', monospace"; x.fillText('PLGK Portfolio, dept.', 44, 604); x.fillText('of worlds', 44, 640)
-  x.fillStyle = CREAM; x.font = "800 50px 'Archivo', sans-serif"; x.fillText(pick('ACCESS: ALL WORLDS', 'ACCESS: UNDERWORLD'), 44, h - 86)
+  x.fillStyle = CREAM; x.font = "800 50px 'Archivo', sans-serif"; x.fillText(pick('ACCESS: ALL WORLDS', 'ACCESS: LACRIMOSA'), 44, h - 86)
   for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(760 + i * 62, h - 126); x.lineTo(796 + i * 62, h - 104); x.lineTo(760 + i * 62, h - 82); x.fill() }
   x.fillStyle = INK; x.font = "500 25px 'JetBrains Mono', monospace"; x.fillText(pick('If found, please return to the red car on top of the planet.', 'If found, do not return. Leave it under the tree.'), 44, h - 20)
 })
@@ -817,9 +817,12 @@ export function createDesk(canvas, haunted = false) {
   let ratio = 0, X = 2, Z = 1.55
   const place = (o, x, z, ry = 0) => { o.position.x = x; o.position.z = z; o.rotation.y = ry }
   // the car sits in the gap between the plant, the notebook and the laptop; a portrait view crops that side,
-  // so there it parks by the coffee
+  // so there it parks by the coffee, which makes room
   let portrait = false
-  const parkCar = () => (portrait ? place(car, X + 0.86, -Z - 0.38, 0.75) : place(car, -X - 2.15, -Z - 1.55, -1.25))
+  const parkCar = () => {
+    if (portrait) place(car, X + 0.86, -Z - 0.38, 0.75); else place(car, -X - 2.15, -Z - 1.55, -1.25)
+    place(cup, X + (portrait ? 2.35 : 1.87), -Z - 1.05, -0.5) // halfway between the laptop and the lanyard, unless the car is there
+  }
   function shape(r) {
     dead = haunted // both desks may be alive at once
     ratio = r
@@ -833,7 +836,6 @@ export function createDesk(canvas, haunted = false) {
     // the rest is arranged around it
     place(mac, -0.55, -Z - 2.35, 0.07)
     place(phone, X + 1.3, 0.35, -0.16)
-    place(cup, X + 2.35, -Z - 1.05, -0.5)
     place(book, -X - 1.95, -0.1, 0.13)
     pencil.position.set(-X - 1.75, 0.25, 0.5); pencil.rotation.set(Math.PI / 2, 0, 0.75, 'YXZ'); pencil.rotation.y = 0.55
     place(letter, -X - 1.2, Z + 0.95, -0.2)

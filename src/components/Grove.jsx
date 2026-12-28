@@ -3,15 +3,19 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { bigTree, TRUNK, trunkRadius } from '../haunted.js'
 import { state } from '../state.js'
+import { projects } from '../data/projects.js'
+import { BloomStand, BloomSky } from './Bloom.jsx'
 
 /*
-  The dead theme's own scene: the burnt globe, and a haunted tree that grows out of its top as you scroll.
+  A great tree grows out of the top of the globe as you scroll: haunted in the dead theme (here), in flower and
+  bearing planets in the living one (Bloom.jsx). Change theme and one sinks back before the other comes up.
   Grove is the DOM side (a tall section with a pinned stage), GroveTree the 3D side, drawn in the planet's scene.
   They talk through state.grove = { a: how much the scene has taken over, p: how far through it we are }.
 */
 
 const { smoothstep, clamp } = THREE.MathUtils
 const GLOBE = 3
+const stage = { kind: state.theme, s: 1, live: 0, dead: 0 } // which tree has the stage, and how much of it
 
 const bayer = /* glsl */ `
 float bayer2(vec2 a){ a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
@@ -119,7 +123,7 @@ const wing = (() => {
 
 // `stand`: the group World keeps planted on the turning globe; moon and bats stay in the sky
 export function GroveTree({ stand }) {
-  const root = useRef(), face = useRef(), moon = useRef(), crows = useRef([]), bats = useRef([])
+  const root = useRef(), stood = useRef(), sky = useRef(), face = useRef(), moon = useRef(), crows = useRef([]), bats = useRef([])
   const { geo, perches } = useMemo(bigTree, [])
   const mats = useMemo(treeMaterials, [])
   const faceGeo = useMemo(faceGeometry, [])
@@ -130,13 +134,19 @@ export function GroveTree({ stand }) {
   const pos = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => () => { geo.dispose(); faceGeo.dispose(); faceMat.dispose(); mats.bark.dispose(); mats.line.dispose(); mats.grad.dispose(); discMat.dispose() }, [geo, faceGeo, faceMat, mats, discMat])
 
-  useFrame(({ clock, camera, size }) => {
+  useFrame(({ clock, camera, size }, dt) => {
     const g = state.grove, a = g ? g.a : 0, t = clock.elapsedTime
+    if (a < 0.01) { stage.kind = state.theme; stage.s = 1 }
+    else if (stage.kind === state.theme) stage.s = Math.min(1, stage.s + dt / 1.1)
+    else if ((stage.s -= dt / 0.7) <= 0) { stage.kind = state.theme; stage.s = 0 }
+    const mine = stage.s * stage.s * (3 - 2 * stage.s) * (a > 0.001 ? 1 : 0)
+    stage.dead = stage.kind === 'dead' ? mine : 0; stage.live = stage.kind === 'dead' ? 0 : mine
     // drawn once behind the loading dark so nothing has to compile when you scroll here
     root.current.visible = a > 0.001 || !state.boot
-    if (!root.current.visible) return
+    stood.current.visible = sky.current.visible = stage.dead > 0.001 || !state.boot
+    if (!root.current.visible || !stood.current.visible) return
     const p = g ? g.p : 0
-    const G = clamp((p - 0.06) / 0.72, 0, 1) * smoothstep(a, 0.3, 0.95) // leaving, it sinks back into the ash
+    const G = clamp((p - 0.06) / 0.72, 0, 1) * smoothstep(a, 0.3, 0.95) * stage.dead // leaving, it sinks back into the ash
     grow.uG.value = G
     grow.uTime.value = disc.uTime.value = t
     // eyes open late, then gutter like a candle
@@ -145,7 +155,7 @@ export function GroveTree({ stand }) {
     face.current.scale.set(1, 1, 1)
     faceMat.color.set('#ffb8f4').multiplyScalar(wake * (0.86 + 0.14 * Math.sin(t * 7) * Math.sin(t * 2.3)))
     moon.current.quaternion.copy(camera.quaternion)
-    disc.uO.value = (1 - state.dead) * smoothstep(a, 0.6, 1) * smoothstep(p, 0.0, 0.16)
+    disc.uO.value = (1 - state.dead) * smoothstep(a, 0.6, 1) * smoothstep(p, 0.0, 0.16) * stage.dead
     moon.current.position.set(size.width < size.height ? 1.9 : 3.2, -1.2 + 2.1 * smoothstep(p, 0, 0.7), -5)
     crows.current.forEach((c, i) => {
       if (!c) return
@@ -167,12 +177,12 @@ export function GroveTree({ stand }) {
     })
   })
   return (
-    <group ref={root}><group ref={stand}>
+    <group ref={root}><group ref={stand}><BloomStand stage={stage} /><group ref={stood}>
       <mesh geometry={geo} material={mats.line} frustumCulled={false} />
       <mesh geometry={geo} material={mats.bark} frustumCulled={false} />
       <mesh ref={face} geometry={faceGeo} material={faceMat} />
       {sitting.map((q, i) => <Crow key={i} at={q.p} turn={i === 1 ? -0.9 : 0.9} set={(el) => (crows.current[i] = el)} />)}
-    </group><group position-y={GLOBE + 0.03}>
+    </group></group><group position-y={GLOBE + 0.03}><BloomSky stage={stage} /><group ref={sky}>
       <mesh ref={moon} renderOrder={-1} material={discMat}>
         <planeGeometry args={[6.4, 6.4]} />
       </mesh>
@@ -181,20 +191,26 @@ export function GroveTree({ stand }) {
           <mesh geometry={wing} material={BAT} /><mesh geometry={wing} material={BAT} />
         </group>
       ))}
-    </group></group>
+    </group></group></group>
   )
 }
 const BAT = new THREE.MeshBasicMaterial({ color: '#4a6672', side: THREE.DoubleSide })
 
 // ---------- the page side ----------
-const VERSES = [
+const VERSES = { dead: [
   [0.04, 'Nothing should live here', 'anymore.'],
   [0.3, 'Yet under the ash, a root remembers', 'rain.'],
   [0.56, 'It climbs. It bends. It opens its', 'eyes.'],
   [0.8, 'Go on, messenger. It only wants a', 'letter.'],
-]
+], live: [
+  [0.04, 'Someone buried a letter here,', 'once.'],
+  [0.3, 'It drank the rain and learned to', 'climb.'],
+  [0.56, 'Then every branch broke into', 'bloom.'],
+  [0.8, 'And the fruit it bears are little', 'worlds.'],
+] }
 
-export function Grove() {
+export function Grove({ theme }) {
+  const dead = theme === 'dead', verses = VERSES[dead ? 'dead' : 'live'], note = useRef()
   const sec = useRef(), bar = useRef(), pct = useRef(), lines = useRef([])
   useEffect(() => {
     let raf
@@ -207,21 +223,23 @@ export function Grove() {
       bar.current.style.transform = `scaleY(${p})`
       pct.current.textContent = String(Math.round(p * 100)).padStart(3, '0')
       let on = -1
-      VERSES.forEach(([at], i) => { if (p >= at) on = i })
+      VERSES.live.forEach(([at], i) => { if (p >= at) on = i })
       lines.current.forEach((el, i) => el && el.classList.toggle('is-on', i === on))
+      const say = projects[state.fruit]?.title ?? note.current.dataset.say
+      if (note.current.textContent !== say) note.current.textContent = say
       raf = requestAnimationFrame(f)
     }
     f()
     return () => { cancelAnimationFrame(raf); state.grove = null }
   }, [])
   return (
-    <section className="grove" ref={sec} aria-label="The haunted tree">
+    <section className="grove" ref={sec} aria-label={dead ? 'The haunted tree' : 'The world tree'}>
       <div className="grove__stage">
         <div className="grove__grid" aria-hidden><i /><i /><i /></div>
-        <b className="grove__name" aria-hidden>Rootbound</b>
-        <span className="grove__tag mono">[ + Dead world ]<br />Something still grows</span>
+        <b className="grove__name" aria-hidden>{dead ? 'Rootbound' : 'Worldtree'}</b>
+        <span className="grove__tag mono">[ + {dead ? 'Dead' : 'Living'} world ]<br /><span ref={note} data-say={dead ? 'Something still grows' : 'Every fruit is a world'} /></span>
         <div className="grove__verse">
-          {VERSES.map(([, line, word], i) => <p key={i} ref={(el) => (lines.current[i] = el)}>{line} <em>{word}</em></p>)}
+          {verses.map(([, line, word], i) => <p key={i} ref={(el) => (lines.current[i] = el)}>{line} <em>{word}</em></p>)}
         </div>
         <div className="grove__meter mono" aria-hidden>
           <span>Growth</span><i><b ref={bar} /></i><span ref={pct}>000</span>
