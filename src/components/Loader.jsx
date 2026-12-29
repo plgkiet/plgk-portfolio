@@ -136,8 +136,8 @@ function Record({ dead }) {
 }
 
 const SIDES = [
-  { theme: 'live', side: 'Side A', by: 'after Claude Debussy', mood: 'Free, soft, graceful' },
-  { theme: 'dead', side: 'Side B', by: 'after W. A. Mozart', mood: 'Mournful, dark, gothic' },
+  { theme: 'live', side: 'Side A', by: 'after Claude Debussy' },
+  { theme: 'dead', side: 'Side B', by: 'after W. A. Mozart' },
 ]
 const SLIDE = 950 // ms the chosen record takes to reach the middle
 
@@ -161,7 +161,6 @@ function Sides({ onChoose }) {
             <small className="mono">{s.side}{lastWorld === s.theme && ' · last played'}</small>
             <b>{WORLDS[s.theme]}</b>
             <small className="mono">{s.by}</small>
-            <small className="mono side__mood">{s.mood}</small>
           </span>
         </button>
       ))}

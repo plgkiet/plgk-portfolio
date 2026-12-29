@@ -153,15 +153,14 @@ main, .nav { position: relative; z-index: 2; }
 .side__text small { font-size: 11px; letter-spacing: .1em; color: var(--muted); }
 .side__text b { font: italic 400 clamp(46px, 6.4vw, 104px)/1 'Instrument Serif', serif; }
 .side.is-dead .side__text b { font: 400 clamp(44px, 6.1vw, 100px)/1.02 'Jacquard 24', serif; }
-.side__mood { opacity: 0; transition: opacity .4s; }
 .side, .side .vinyl__disc { transition: opacity .45s; }
 @media (hover: hover) {
   .sides:not(.is-chosen):has(.side:hover) .side:not(:hover) { opacity: .34; }
-  .side:hover::before, .side:hover .side__mood { opacity: 1; }
+  .side:hover::before { opacity: 1; }
   .sides:not(.is-chosen) .side:hover .vinyl { rotate: 40deg; }
 }
 .side:focus-visible { outline: none; }
-.side:focus-visible::before, .side:focus-visible .side__mood { opacity: 1; }
+.side:focus-visible::before { opacity: 1; }
 .side:focus-visible .side__text b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .16em; }
 .sides.is-chosen { pointer-events: none; }
 .sides.is-chosen .sides__ask, .sides.is-chosen .side__text, .sides.is-chosen .side::before, .sides.is-chosen .side::after { opacity: 0 !important; }
@@ -173,7 +172,6 @@ main, .nav { position: relative; z-index: 2; }
   .sides { grid-template: 1fr 1fr / 1fr; padding: 74px 0 24px; }
   .side { --k: .7; gap: 16px; }
   .side__text { gap: 6px; }
-  .side__mood { display: none; }
   .side.is-dead::after { left: 18%; right: 18%; top: 0; bottom: auto; width: auto; height: 1px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
 }
 /* it breaks: the pieces leave as the planet's shards arrive, and the label sinks into the core */
