@@ -124,23 +124,16 @@ main, .nav { position: relative; z-index: 2; }
 .vinyl__arm { left: 59vmin !important; top: 2vmin !important; width: 8vmin; height: 44vmin; overflow: visible; transform-origin: 4vmin 4vmin; transform: rotate(4deg); fill: none; stroke: var(--cream); stroke-width: 1.3; animation: ld-needle .9s cubic-bezier(.4,0,.2,1) .35s forwards, ld-play 9s linear 1.25s forwards; transition: opacity .5s ease; }
 .vinyl__arm .is-head { fill: var(--cream); stroke: none; }
 .vinyl__arm circle { fill: var(--groove); }
+.vinyl__arm img { position: absolute; left: -2.4vmin; top: -4.8vmin; width: 12.8vmin; height: 48vmin; max-width: none; } /* its pivot on the arm's own */
 /* side B: dug up */
 .vinyl.is-dead .vinyl__sheen { animation: ld-flicker 2.1s linear 1.25s infinite; filter: sepia(1) hue-rotate(260deg); }
-.vinyl__age { width: 100%; height: 100%; fill: none; overflow: visible; }
-.vinyl__age .is-scratch { stroke: #d9c6d0; stroke-opacity: .2; stroke-width: .7; }
-.vinyl__age .is-deep { stroke-opacity: .42; stroke-width: .6; }
-.vinyl__age .is-crack { stroke: #050307; stroke-width: 2.4; stroke-linejoin: bevel; }
-.vinyl__age .is-lip { stroke: #b59aae; stroke-opacity: .55; stroke-width: 1; transform: translate(1.6px, 1.2px); }
-.vinyl.is-dead .vinyl__disc { clip-path: url(#vinyl-bitten); }
-.vinyl__label.is-dead text { font: 400 25px 'Jacquard 24', serif; fill: #24101f; }
+.vinyl.is-dead :is(.vinyl__disc, .vinyl__shard) { border-radius: 0; background: url(./assets/lacrimosa.webp) center / 100% 100%; }
+.vinyl.is-dead .vinyl__shard { filter: brightness(1.25); }
+.vinyl__label.is-dead text { font: 400 20px 'Special Elite', 'Courier New', monospace; fill: #24101f; }
+.vinyl__label.is-dead:not(.is-paper) > :not(.is-hole) { opacity: .88; }
 .vinyl__label.is-dead .is-line { stroke: #24101f; stroke-opacity: .5; }
 .vinyl__label.is-dead .is-ink { fill: #24101f; }
-.vinyl.is-dead .vinyl__arm .is-bone { fill: #cdbcab; stroke: #3a2a35; stroke-width: .5; }
-.vinyl.is-dead .vinyl__arm .is-thorn { fill: #7d6470; stroke: #cdbcab; stroke-width: .5; }
-.vinyl.is-dead .vinyl__arm .is-hair { stroke: #6d5560; stroke-width: .45; }
-.vinyl.is-dead .vinyl__arm circle { fill: #17111b; stroke: #cdbcab; stroke-width: 1; r: 2.600px; }
 .vinyl__note.is-dead svg { fill: #d8bccb; }
-.loader:not(.is-build, .is-pick) .vinyl__age { display: none; }
 /* notes rise off the needle; in the dead world each one snaps on the way up and the halves drop */
 .vinyl__notes { inset: auto !important; left: 45vmin !important; top: 34vmin !important; transition: opacity .3s; }
 .vinyl__note { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); opacity: 0; animation: ld-note 2.3s cubic-bezier(.25,.6,.4,1) var(--t) infinite; }

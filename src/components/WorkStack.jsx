@@ -3,6 +3,8 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { projects } from '../data/projects.js'
 import { WORLDS } from '../state.js'
+import discUrl from '../assets/lacrimosa.webp'
+import paperUrl from '../assets/lacrimosa-label.webp'
 
 // The projects as folded sleeves standing on a record the size of a stage, a loose page of the score winding up round
 // them. Dragging turns the record (scrolling does too, a little). Under the pointer a sleeve opens out; a click walks
@@ -311,7 +313,7 @@ const wrapper = (look, theme) => {
 }
 
 // the record everything stands on, from above
-const wax = (look, dead) => canvas(2048, 2048, (g, w) => {
+const wax = (look) => canvas(2048, 2048, (g, w) => {
   const c = w / 2, ring = (r, width, color) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.arc(c, c, r * c, 0, 7); g.stroke() }
   g.fillStyle = look.wax
   g.beginPath(); g.arc(c, c, c - 1, 0, 7); g.fill()
@@ -321,16 +323,28 @@ const wax = (look, dead) => canvas(2048, 2048, (g, w) => {
   g.fillStyle = look.label
   g.beginPath(); g.arc(c, c, c * 0.34, 0, 7); g.fill()
   ring(0.3, w * 0.002, INK)
-  if (dead) { // it has been dropped
-    const rnd = dice(17)
-    for (const a0 of [0.5, 2.4, 4.1, 5.5]) {
-      let a = a0, r = 0.995
-      g.strokeStyle = '#07040a'; g.lineWidth = 9; g.beginPath(); g.moveTo(c + Math.cos(a) * r * c, c + Math.sin(a) * r * c)
-      while (r > 0.42) { r -= 0.03 + rnd() * 0.05; a += (rnd() - 0.5) * 0.14; g.lineTo(c + Math.cos(a) * r * c, c + Math.sin(a) * r * c) }
-      g.stroke()
-    }
-  }
 })
+// side B is the record of the loader (Loader.jsx), broken right through
+const relic = () => {
+  const [disc, label] = [discUrl, paperUrl].map((src) => Object.assign(new Image(), { src }))
+  const t = canvas(2048, 2048, (g, w) => {
+    if (!disc.naturalWidth || !label.naturalWidth) return
+    const c = w / 2
+    g.drawImage(disc, 0, 0, w, w)
+    g.globalCompositeOperation = 'source-atop' // the cracks stay open
+    // it is seen from close by here: grooves finer than the photograph has them
+    g.lineWidth = 1.2
+    for (let r = 0.36, i = 0; r < 0.97; r += 0.0034, i++) { g.strokeStyle = i % 2 ? 'rgba(0,0,0,.4)' : 'rgba(200,170,205,.05)'; g.beginPath(); g.arc(c, c, r * c, 0, 7); g.stroke() }
+    g.globalAlpha = 0.08; g.globalCompositeOperation = 'lighter'
+    g.drawImage(disc, 0, 0, w, w)
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+    g.drawImage(label, c * 0.655, c * 0.655, c * 0.69, c * 0.69)
+    g.strokeStyle = 'rgba(36,16,31,.5)'; g.lineWidth = 3
+    for (const r of [0.32, 0.22]) { g.beginPath(); g.arc(c, c, r * c, 0, 7); g.stroke() }
+  })
+  Promise.all([disc.decode(), label.decode()]).then(() => t.paint(), () => {})
+  return t
+}
 // light lies still on a turning record
 const sheen = () => canvas(512, 512, (g) => {
   const q = g.createConicGradient(0.5, 256, 256)
@@ -347,7 +361,7 @@ const use = (solid, ref) => useEffect(() => { const m = ref.current; solid.add(m
 // it all moves like stop motion, a few frames a second
 const beat = (t) => Math.floor(t * 7) / 7
 
-const Disc = new THREE.CircleGeometry(1, 64)
+const Disc = new THREE.CircleGeometry(1, 160)
 
 function Sheet({ b, i, plain, look, hot, setHot, open, focus, tags, solid, t0, still }) {
   const outer = useRef(), box = useRef()
@@ -418,7 +432,7 @@ function Pile({ theme, host, cue, drag, tags, hot, setHot, open, focus, still })
     const dead = theme === 'dead', blank = bare(dead), words = wrapper(look, theme), tune = pages(4096, 100, look, dead)
     const plain = [face(blank, THREE.FrontSide), face(blank, THREE.BackSide)]
     plain.forEach((m) => m.color.set(look.paper))
-    return { words, blank, plain, tune, wrap: [face(words, THREE.FrontSide), plain[1]], score: [face(tune, THREE.FrontSide), face(tune, THREE.BackSide)], strip: ribbon(SCORE), carton: fold({ folds: CASE }).geo, lid: lid(CASE), floor: wax(look, dead), shine: sheen() }
+    return { words, blank, plain, tune, wrap: [face(words, THREE.FrontSide), plain[1]], score: [face(tune, THREE.FrontSide), face(tune, THREE.BackSide)], strip: ribbon(SCORE), carton: fold({ folds: CASE }).geo, lid: lid(CASE), floor: dead ? relic() : wax(look), shine: sheen() }
   }, [look, theme])
   useEffect(() => () => { for (const x of [kit.words, kit.blank, kit.tune, ...kit.plain, kit.wrap[0], ...kit.score, kit.strip, kit.carton, kit.lid, kit.floor, kit.shine]) x.dispose() }, [kit])
   use(solid, carton)
