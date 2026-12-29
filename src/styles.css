@@ -82,6 +82,17 @@ main, .nav { position: relative; z-index: 2; }
 .loader__dark { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); }
 .loader__veil { position: absolute; inset: 0; overflow: hidden; }
 .loader.is-out .loader__veil { display: none; }
+/* the colour runs to the very edge: no strip kept for the scrollbar meanwhile, and what lies underneath stays the width it will be */
+@supports selector(::-webkit-scrollbar) {
+  @media (hover: hover) and (pointer: fine) {
+    html.is-locked:has(.loader:not(.is-out)) { scrollbar-gutter: auto; }
+    html.is-locked:has(.loader:not(.is-out)) body { padding-right: 10px; }
+    html.is-locked:has(.loader:not(.is-out)) .scene { right: 10px; }
+  }
+}
+.loader__haze { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.loader__haze.is-on { opacity: 1; }
+.loader__haze canvas { display: block; width: 100%; height: 100%; }
 /* the record: plain transforms only, so it keeps turning while the scene is built (33⅓ rpm is 1.8s a turn) */
 .vinyl { position: absolute; left: 50%; top: 50%; width: 56vmin; aspect-ratio: 1; margin: -28vmin 0 0 -28vmin; perspective: 120vmin; }
 .vinyl { --wax: #1b1916; --groove: #24211d; }
@@ -121,7 +132,7 @@ main, .nav { position: relative; z-index: 2; }
 .vinyl__age .is-deep { stroke-opacity: .42; stroke-width: .6; }
 .vinyl__age .is-crack { stroke: #050307; stroke-width: 2.4; stroke-linejoin: bevel; }
 .vinyl__age .is-lip { stroke: #b59aae; stroke-opacity: .55; stroke-width: 1; transform: translate(1.6px, 1.2px); }
-.vinyl__age .is-chip { fill: var(--bg); }
+.vinyl.is-dead .vinyl__disc { clip-path: url(#vinyl-bitten); }
 .vinyl__label.is-dead text { font: 400 25px 'Jacquard 24', serif; fill: #24101f; }
 .vinyl__label.is-dead .is-line { stroke: #24101f; stroke-opacity: .5; }
 .vinyl__label.is-dead .is-ink { fill: #24101f; }
@@ -183,7 +194,7 @@ main, .nav { position: relative; z-index: 2; }
 .loader:not(.is-build, .is-pick) .vinyl__shard { display: block; animation: ld-break 1.15s cubic-bezier(.16,.7,.3,1) var(--t) both; }
 .loader:not(.is-build, .is-pick) .vinyl__sheen { animation: none; }
 .loader:not(.is-build, .is-pick) .vinyl__sheen, .loader:not(.is-build, .is-pick) .vinyl__arm { opacity: 0; }
-.loader__num, .loader__by { position: absolute; left: 0; right: 0; color: var(--muted); letter-spacing: .14em; opacity: 0; animation: ld-in .6s ease .1s forwards; transition: translate .5s ease; }
+.loader__num, .loader__by { position: absolute; left: 0; right: 0; color: var(--ink); letter-spacing: .14em; opacity: 0; animation: ld-in .6s ease .1s forwards; transition: translate .5s ease; }
 .loader__num { top: calc(50% + 32vmin); text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
 .loader__by { bottom: var(--gutter); display: flex; align-items: center; justify-content: center; gap: 12px; }
 .loader__by svg { width: 38px; fill: var(--cream); }

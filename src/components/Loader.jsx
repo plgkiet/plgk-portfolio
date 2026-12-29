@@ -97,7 +97,11 @@ function Record({ dead }) {
               <filter id="vinyl-dust" colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="4" /><feColorMatrix values="0 0 0 0 .78  0 0 0 0 .68  0 0 0 0 .74  0 0 0 9 -6.500" /></filter>
               <filter id="vinyl-mould" colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="6" seed="21" /><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .42  0 0 0 5 -2.900" /></filter>
               <clipPath id="vinyl-round"><circle cx="200" cy="200" r="197" /></clipPath>
+              {/* all but the bites: they go right through, whatever is behind the record shows */}
+              <clipPath id="vinyl-bites"><path clipRule="evenodd" d={`M-20-20H420V420H-20z${AGE.chips}`} /></clipPath>
+              <clipPath id="vinyl-bitten" clipPathUnits="objectBoundingBox"><path clipRule="evenodd" transform="scale(.0025)" d={`M-20-20H420V420H-20z${AGE.chips}`} /></clipPath>
             </defs>
+            <g clipPath="url(#vinyl-bites)">
             <g clipPath="url(#vinyl-round)">
               <rect width="400" height="400" filter="url(#vinyl-mould)" opacity=".26" />
               <rect width="400" height="400" filter="url(#vinyl-dust)" opacity=".4" />
@@ -107,7 +111,7 @@ function Record({ dead }) {
             <path className="is-scratch is-deep" d={AGE.cuts} />
             <path className="is-lip" d={AGE.cracks} />
             <path className="is-crack" d={AGE.cracks} />
-            <path className="is-chip" d={AGE.chips} />
+            </g>
           </svg>
         )}
         {dead ? <DeadLabel /> : (
@@ -139,6 +143,30 @@ function Record({ dead }) {
       <div className="vinyl__notes">{NOTES.map((n, i) => <Note key={i} n={n} dead={dead} />)}</div>
     </div>
   )
+}
+
+// the colour drifting behind the record while it plays. Without a canvas a worker can draw on, the dark stays
+function Haze({ theme, falling }) {
+  const host = useRef(), worker = useRef()
+  useEffect(() => {
+    const c = document.createElement('canvas'), el = host.current
+    if (!c.transferControlToOffscreen) return
+    const w = worker.current = new Worker(new URL('../haze.js', import.meta.url), { type: 'module' })
+    const box = () => ({ w: el.clientWidth, h: el.clientHeight, dpr: Math.min(1.5, devicePixelRatio) })
+    const fit = () => w.postMessage(box())
+    w.onmessage = () => el.classList.add('is-on')
+    el.append(c)
+    const off = c.transferControlToOffscreen()
+    w.postMessage({ canvas: off, theme, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...box() }, [off])
+    addEventListener('resize', fit)
+    return () => { removeEventListener('resize', fit); w.terminate(); c.remove() }
+  }, [theme])
+  useEffect(() => { // the label covers it by then
+    if (!falling) return
+    const id = setTimeout(() => worker.current?.terminate(), ZOOM[1] * 1000)
+    return () => clearTimeout(id)
+  }, [falling])
+  return <div className="loader__haze" ref={host} />
 }
 
 const SIDES = [
@@ -227,6 +255,7 @@ export default function Loader({ onPick, onDone, onDrawn }) {
     <div className={`loader is-${phase}`}>
       <div className="loader__veil" ref={veil}>
         <div className="loader__dark" />
+        <Haze theme={state.theme} falling={phase !== 'build'} />
         <Record dead={state.theme === 'dead'} />
       </div>
       <b className="loader__num mono" ref={num}>000</b>
