@@ -10,8 +10,7 @@ export const state = {
   fruit: -1, // the project whose planet the pointer is on (Bloom)
   intro: 0, // 0 → 1 once the loader is gone (camera dive)
   introStart: -1,
-  boot: 0, // 1 once the loader lifts and the shards start to gather
-  shards: 0, // 0 → 1 while the planet's shards fly in and lock together
+  boot: 0, // 1 once the record breaks and the view starts to fall through its hole
   dead: 1, // how much of the planet still shows the other world: 1 while loading, 0 once the theme's own has taken over
   pointer: { x: 0, y: 0 },
   accent: '#dfd2b6', // tint of the hovered project
@@ -33,7 +32,8 @@ document.documentElement.dataset.theme = 'live' // until a side is chosen (Loade
 
 export const CREAM = '#dfd2b6'
 
-// seconds the planet takes to gather and turn on the loading screen before the dive
-export const BOOT_HOLD = 3.4
+// seconds from the record breaking to the dive; in between the view falls through its spindle hole (from, to), and only then does the planet come up out of the dark
+export const BOOT_HOLD = 3.5
+export const ZOOM = [0.55, 2]
 // seconds from there down to the first page; it scrolls only once you have landed (App)
 export const DIVE = 2.6

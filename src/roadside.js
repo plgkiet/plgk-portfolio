@@ -140,7 +140,9 @@ export function createRoadside(dead, rnd) {
       const a = rnd() * 6.283, r = 1.2 + rnd() * 2; let x = Math.cos(a) * r, z = Math.sin(a) * r, d = rnd() * 6.283
       const pts = [v2(x, z)], n = 6 + ((rnd() * 7) | 0)
       for (let j = 0; j < n; j++) { d += (rnd() - 0.5) * 1.7; x += Math.cos(d) * 0.17; z += Math.sin(d) * 0.17; pts.push(v2(x, z)) }
-      ribbon(pts, (t) => 0.045 * Math.sin(Math.PI * (0.08 + t * 0.9)) + 0.004, 0.05, hot)
+      const over = pts.findIndex((p) => p.length() > rim(Math.atan2(p.y, p.x)) - 0.25) // stop short of the edge, or it hangs in the air
+      if (over >= 0) pts.length = over
+      if (pts.length > 5) ribbon(pts, (t) => 0.045 * Math.sin(Math.PI * (0.08 + t * 0.9)) + 0.004, 0.05, hot)
     }
   }
 

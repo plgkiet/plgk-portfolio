@@ -4,13 +4,12 @@ import * as THREE from 'three'
 import { SimplexNoise } from 'three/examples/jsm/math/SimplexNoise.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { state, CREAM, BOOT_HOLD, DIVE } from '../state.js'
+import { state, CREAM, BOOT_HOLD, DIVE, ZOOM } from '../state.js'
 import { chapters, chapterOf } from '../story.js'
 import { ReelOrbit } from './Extras.jsx'
 import Reveal, { onlyIn, haunted } from './Reveal.jsx'
 import { GroveTree } from './Grove.jsx'
 import { buildSmallTree } from '../haunted.js'
-import Crystals from './Crystals.jsx'
 
 /*
   A pocket planet (after messenger.abeto.co): a little messenger walks on a toon-shaded world.
@@ -827,7 +826,6 @@ function useScrollKey() {
   }
 }
 
-const easeOut = (t) => 1 - Math.pow(1 - t, 4)
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 // the opening: the dead planet turns at SPIN for about BOOT_HOLD seconds, then DIVE seconds down to the car.
 // The turn starts far enough back that it glides to a stop exactly at the hero view.
@@ -854,8 +852,7 @@ export default function World() {
   const flora = useMemo(buildFlora, [])
   const clouds = useMemo(buildClouds, [])
   const terrainMat = useMemo(() => toon('#ffffff', { vertexColors: true }), [])
-  const shell = useRef(), roadRef = useRef(), treeRef = useRef()
-  const whole = useMemo(() => [terrain, shell, roadRef], [])
+  const treeRef = useRef()
 
   const walk = useRef({ dog: new THREE.Vector3(0.05, 1, 0.08).normalize(), dogV: 0, dogYaw: 0, dogPhase: 0, sun: null, sunT: 0, yaw: 0.5, v: 0, phase: 0, target: null, h: 0.035, autoYaw: 0 })
   const keys = useRef({})
@@ -936,7 +933,7 @@ export default function World() {
   }
 
   useFrame((st, rawDt) => {
-    // a few frames behind the dark first: shaders compile there, not while the shards are flying
+    // a few frames behind the dark first: shaders compile there, not on the way through the record
     walk.current.drawn = (walk.current.drawn || 0) + 1
     if (walk.current.drawn > 4) state.sceneReady = true
     const dt = Math.min(rawDt, 1 / 20)
@@ -962,7 +959,6 @@ export default function World() {
     w.spin = state.introStart < 0 ? -SPIN_OUT - SPIN * (BOOT_HOLD - bt) : w.spin0 * (1 - it0) * (1 - it0)
     state.dead = state.introStart < 0 ? 1 : 1 - smoothstep(it0, 0.05, 0.62)
     rig.root.scale.setScalar(smoothstep(it0, 0.3, 0.6) || 1e-4)
-    state.shards = Math.min(1, bt / (BOOT_HOLD * 0.82)) // the planet gathers from its shards (Crystals)
     if (api.current.dog) api.current.dog.root.visible = it0 > 0.6
     let k = readKey()
     state.section = k.name
@@ -1294,7 +1290,7 @@ export default function World() {
     clouds.forEach((g) => { g.rotateOnAxis(g.userData.axis, g.userData.speed * dt); g.visible = k.focus > 0.5 && ip === 1 && ga < 0.5 })
 
     // atmosphere follows the hovered project colour
-    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set(state.theme === 'dead' ? '#ffcf9a' : '#ff6a2a').multiplyScalar(smoothstep(state.shards, 0.45, 1)) // embers once the planet closes up
+    if (state.introStart < 0) atmo.current.uniforms.uColor.value.set(state.theme === 'dead' ? '#ffcf9a' : '#ff6a2a')
     else atmo.current.uniforms.uColor.value.lerp(tmp.col.set(state.hovering ? state.accent : hz ? '#a04fc8' : w.sun ? '#' + w.sun.glow.getHexString() : '#ffcf9a'), 1 - Math.pow(0.05, dt))
 
     // ---- camera ----
@@ -1305,9 +1301,9 @@ export default function World() {
     const portrait = size.width < size.height
     let d = k.d * (portrait ? (k.focus > 0.5 ? 1.7 : 1.25) : 1)
     if (k.name === 'work' && state.workView === 'orbit') d = 40
-    // from space the planet is a globe 0.24 of the short side in radius; it arrives from further out
+    // from space the planet is a globe 0.24 of the short side in radius; it comes up from afar once you are through the record's hole (Loader)
     const far = (R * size.height) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.24 * Math.min(size.width, size.height))
-    d = lerp(far * (1 + 1.4 * (1 - easeOut(Math.min(1, bt / 1.4)))), d, ip)
+    d = lerp(Math.min(190, far * (1 + 7 * Math.pow(1 - clamp((bt - ZOOM[1]) / (BOOT_HOLD - ZOOM[1] - 0.2), 0, 1), 3))), d, ip)
     state.zoom = 48 / d
     const cy = yaw + w.spin + state.pointer.x * 0.06 + (gv ? (gv.p - 0.55) * 0.9 * ga : 0)
     const ce = k.e - state.pointer.y * 0.04
@@ -1331,10 +1327,9 @@ export default function World() {
       <GroveTree stand={treeRef} />
       <Reveal root={planet} mat={terrainMat} />
       <group ref={planet}>
-        <Crystals terrain={planetGeo} terrainMat={terrainMat} road={road} roadMat={roadMat} flora={flora} whole={whole} />
         <mesh ref={terrain} geometry={planetGeo} material={terrainMat} />
-        <mesh ref={shell} geometry={outlineGeo(planetGeo)} material={outlineMat(0.02)} />
-        <mesh ref={roadRef} geometry={road} material={roadMat} onUpdate={() => { if (!roadMat.gradientMap) { roadMat.gradientMap = grad; roadMat.needsUpdate = true } }} />
+        <mesh geometry={outlineGeo(planetGeo)} material={outlineMat(0.02)} />
+        <mesh geometry={road} material={roadMat} onUpdate={() => { if (!roadMat.gradientMap) { roadMat.gradientMap = grad; roadMat.needsUpdate = true } }} />
         <primitive object={flora} />
         {chapters.map((c, i) => <Sign key={c.scene} i={i} api={api} />)}
         <mesh ref={marker} geometry={G.ring} visible={false}>

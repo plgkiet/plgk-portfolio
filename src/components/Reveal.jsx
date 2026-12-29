@@ -251,7 +251,7 @@ export default function Reveal({ root, mat, hide }) {
       u.uHot.value = want ? 0 : state.dead
       u.uBase.value = want
       u.uTree.value = want
-      u.uR.value = state.shards < 1 ? 1e5 : state.dead * planetPx * 1.6 * dpr // shards still out in space belong to that world too
+      u.uR.value = state.dead * planetPx * 1.6 * dpr
       return
     }
     u.uHot.value = 0

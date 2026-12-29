@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { logoPath, LOGO_VB_W, LOGO_VB_H } from '../logo.js'
-import { state, BOOT_HOLD, WORLDS, lastWorld } from '../state.js'
+import { state, BOOT_HOLD, ZOOM, WORLDS, lastWorld } from '../state.js'
 import { GLYPHS } from '../notes.js'
 
 // Two records wait: Arabesque (side A, the living world) and Lacrimosa (side B, the dead one). The one you choose
 // slides to the middle and plays while the scene is built. On side B
-// every note that leaves the needle snaps in two and drops. Then the record breaks, and the burnt planet gathers from the shards (Crystals). On the way in it comes back to life (World, Reveal).
+// every note that leaves the needle snaps in two and drops. Then the record breaks, the view falls through the hole in its label, and the burnt planet comes up out of the dark on the other side. On the way in it comes back to life (World, Reveal).
+const HOLE = 4.5 / 200 // radius of the spindle hole, in label widths
 const SPIN_UP = 2800 // ms the record gets, even when everything is ready sooner
 
 // the record's pieces: wedges with a kinked edge, each shared with its neighbour, some snapped in two
@@ -54,8 +55,9 @@ const AGE = (() => {
 })()
 
 function DeadLabel() {
-  return (
-    <svg className="vinyl__label is-dead" viewBox="0 0 200 200">
+  return (<>
+    {/* the stained paper is one big picture, the ink on it stays a drawing: sharp however close you get */}
+    <svg className="vinyl__label is-dead is-paper" viewBox="0 0 200 200">
       <defs>
         <radialGradient id="vinyl-paper"><stop offset="0" stopColor="#c3ad98" /><stop offset=".62" stopColor="#a88f86" /><stop offset="1" stopColor="#5d4358" /></radialGradient>
         <filter id="vinyl-stain" colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="5" seed="8" /><feColorMatrix values="0 0 0 0 .17  0 0 0 0 .07  0 0 0 0 .15  0 0 0 3.4 -1.800" /></filter>
@@ -63,6 +65,11 @@ function DeadLabel() {
       </defs>
       <g clipPath="url(#vinyl-torn)">
         <rect width="200" height="200" fill="url(#vinyl-paper)" />
+        <rect width="200" height="200" filter="url(#vinyl-stain)" />
+      </g>
+    </svg>
+    <svg className="vinyl__label is-dead" viewBox="0 0 200 200">
+      <g clipPath="url(#vinyl-torn)">
         <circle className="is-line" cx="100" cy="100" r="86" />
         <circle className="is-line" cx="100" cy="100" r="60" />
         <path id="vinyl-ring" d="M100 32.500a67.500 67.500 0 1 1 -.01 0" fill="none" />
@@ -70,11 +77,10 @@ function DeadLabel() {
         {/* the skull keeps watch over the spindle */}
         <path className="is-ink" fillRule="evenodd" d="M100 45c-14.500 0-23 9-23 21 0 7 3 11 6.500 13.500.8 2 .5 5 1.500 7 2 1.800 5 1.200 6.500 1.700l.6 4.800h3.400l.4-3.500h1.600l.4 3.500h4.200l.4-3.500h1.600l.4 3.500h3.400l.6-4.800c1.500-.5 4.500.1 6.500-1.700 1-2 .7-5 1.500-7C120 77 123 73 123 66c0-12-8.500-21-23-21zM90 65c4.500 0 7 2.500 7 6.500S94 78 90 78s-7-2.500-7-6.500 2.500-6.500 7-6.500zm20 0c4.500 0 7 2.500 7 6.500s-3 6.500-7 6.500-7-2.500-7-6.500 2.500-6.500 7-6.500zm-10 11 3.500 7.500-3.500-1.500-3.500 1.500zM101 45.500l-2 6 3.500 3-2.500 6-.8-.3 1.500-5.300-3.700-3 2.500-6.400z" />
         <svg x="74" y="113" width="52" height={52 * LOGO_VB_H / LOGO_VB_W} viewBox={`0 0 ${LOGO_VB_W} ${LOGO_VB_H}`}><path className="is-ink" d={logoPath} fillRule="evenodd" /></svg>
-        <rect width="200" height="200" filter="url(#vinyl-stain)" />
       </g>
       <circle className="is-hole" cx="100" cy="100" r="4.500" />
     </svg>
-  )
+  </>)
 }
 
 function Record({ dead }) {
@@ -83,7 +89,7 @@ function Record({ dead }) {
       <div className="vinyl__spin">
         <i className="vinyl__disc" />
         {SHARDS.map((p, i) => (
-          <i key={i} className="vinyl__shard" style={{ clipPath: p.clip, transformOrigin: p.at.map((v) => v + '%').join(' '), '--x': `${Math.cos(p.a) * p.d * 26}vmin`, '--y': `${Math.sin(p.a) * p.d * 26}vmin`, '--r': `${p.r * 150}deg`, '--f': `${(p.t - 0.5) * 220}deg`, '--t': `${p.t * 0.12}s` }} />
+          <i key={i} className="vinyl__shard" style={{ clipPath: p.clip, transformOrigin: p.at.map((v) => v + '%').join(' '), '--x': `${Math.cos(p.a) * p.d * 46}vmin`, '--y': `${Math.sin(p.a) * p.d * 46}vmin`, '--r': `${p.r * 150}deg`, '--f': `${(p.t - 0.5) * 220}deg`, '--t': `${p.t * 0.12}s` }} />
         ))}
         {dead && (
           <svg className="vinyl__age" viewBox="0 0 400 400">
@@ -170,7 +176,7 @@ function Sides({ onChoose }) {
 
 export default function Loader({ onPick, onDone, onDrawn }) {
   const [phase, setPhase] = useState('pick') // pick → build → show → out → gone
-  const num = useRef(), slide = useRef()
+  const num = useRef(), slide = useRef(), veil = useRef()
   const choose = (theme) => {
     // the page changes worlds only once the record is in place, so the side you left does not flash
     slide.current = setTimeout(() => { onPick?.(theme); setPhase('build') }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SLIDE)
@@ -182,6 +188,16 @@ export default function Loader({ onPick, onDone, onDrawn }) {
     let raf, readyAt = 0
     const timers = []
     const later = (f, ms) => timers.push(setTimeout(f, ms))
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    // the label grows at an even pace to the eye, its hole with it, until the hole is wider than the screen
+    const fall = (s) => {
+      const el = veil.current
+      if (!el || still) return
+      const t = Math.min(1, Math.max(0, (s - ZOOM[0]) / (ZOOM[1] - ZOOM[0]))), hole = el.querySelector('.vinyl').clientWidth * 0.34 * HOLE
+      const k = Math.pow((Math.hypot(innerWidth, innerHeight) / 2 + 4) / hole, t * t * (1.6 - 0.6 * t))
+      el.style.setProperty('--zoom', k)
+      el.style.opacity = Math.min(1, Math.max(0, 1 - (s - ZOOM[1]) / 0.5)) // all dark by now: let the planet through
+    }
     const t0 = performance.now()
     let last = t0, waited = 0 // only time on screen counts: a background tab gets no frames
     const tick = () => {
@@ -195,7 +211,8 @@ export default function Loader({ onPick, onDone, onDrawn }) {
         later(() => { setPhase('out'); state.intro = 1; onDone?.() }, BOOT_HOLD * 1000)
         later(() => setPhase('gone'), BOOT_HOLD * 1000 + 900)
       }
-      const a = Math.min(1, (now - t0) / SPIN_UP), b = readyAt ? Math.min(1, (now - readyAt) / (BOOT_HOLD * 920)) : 0
+      const a = Math.min(1, (now - t0) / SPIN_UP), b = readyAt ? Math.min(1, (now - readyAt) / (ZOOM[0] * 1000)) : 0
+      if (readyAt) fall((now - readyAt) / 1000)
       const base = 40 * (1 - (1 - a) * (1 - a))
       if (num.current) num.current.textContent = String(Math.round(base + (100 - base) * b)).padStart(3, '0')
       raf = requestAnimationFrame(tick)
@@ -208,8 +225,10 @@ export default function Loader({ onPick, onDone, onDrawn }) {
   if (!playing) return <div className="loader is-pick"><div className="loader__dark" /><Sides onChoose={choose} /></div>
   return (
     <div className={`loader is-${phase}`}>
-      <div className="loader__dark" />
-      <Record dead={state.theme === 'dead'} />
+      <div className="loader__veil" ref={veil}>
+        <div className="loader__dark" />
+        <Record dead={state.theme === 'dead'} />
+      </div>
       <b className="loader__num mono" ref={num}>000</b>
       <span className="loader__by mono">
         Made by
