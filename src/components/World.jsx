@@ -806,6 +806,7 @@ const sm = (t) => t * t * (3 - 2 * t)
 function useScrollKey() {
   const out = useRef({ ...KEYS.hero, name: 'hero' })
   const els = useRef([])
+  const stack = useRef()
   return () => {
     if (!els.current.length || els.current.some((e) => !e || !e.isConnected)) els.current = ORDER.map((k) => document.querySelector(`[data-scene="${k}"]`))
     const vh = window.innerHeight
@@ -813,8 +814,13 @@ function useScrollKey() {
     const tops = els.current.map((el) => (el ? el.getBoundingClientRect().top : Infinity))
     let i = 0
     while (i < tops.length - 1 && tops[i + 1] <= center) i++
-    const a = KEYS[ORDER[i]]
+    const a = { ...KEYS[ORDER[i]] }
     const b = KEYS[ORDER[Math.min(i + 1, ORDER.length - 1)]]
+    if (ORDER[i] === 'work') { // the record takes the middle: as it comes up the planet leaves for the corner it has in the next chapter
+      if (!stack.current?.isConnected) stack.current = document.querySelector('.stack')
+      const s = stack.current ? sm(clamp((vh - stack.current.getBoundingClientRect().top) / (vh * 0.8), 0, 1)) : 0
+      for (const k in a) a[k] += (b[k] - a[k]) * s
+    }
     const t = i === ORDER.length - 1 ? 0 : sm(clamp((vh - tops[i + 1]) / (vh - center), 0, 1))
     for (const k in a) out.current[k] = a[k] + (b[k] - a[k]) * t
     out.current.name = t < 0.5 ? ORDER[i] : ORDER[Math.min(i + 1, ORDER.length - 1)]
@@ -1300,7 +1306,6 @@ export default function World() {
     if (inHero) w.autoYaw += (Math.round(w.autoYaw / (Math.PI * 2)) * Math.PI * 2 - w.autoYaw) * (1 - Math.pow(0.02, dt))
     const portrait = size.width < size.height
     let d = k.d * (portrait ? (k.focus > 0.5 ? 1.7 : 1.25) : 1)
-    if (k.name === 'work' && state.workView === 'orbit') d = 40
     // from space the planet is a globe 0.24 of the short side in radius; it comes up from afar once you are through the record's hole (Loader)
     const far = (R * size.height) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.24 * Math.min(size.width, size.height))
     d = lerp(Math.min(190, far * (1 + 7 * Math.pow(1 - clamp((bt - ZOOM[1]) / (BOOT_HOLD - ZOOM[1] - 0.2), 0, 1), 3))), d, ip)

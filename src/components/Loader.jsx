@@ -7,7 +7,7 @@ import { GLYPHS } from '../notes.js'
 // slides to the middle and plays while the scene is built. On side B
 // every note that leaves the needle snaps in two and drops. Then the record breaks, the view falls through the hole in its label, and the burnt planet comes up out of the dark on the other side. On the way in it comes back to life (World, Reveal).
 const HOLE = 4.5 / 200 // radius of the spindle hole, in label widths
-const SPIN_UP = 2800 // ms the record gets, even when everything is ready sooner
+const SPIN_UP = 4200 // ms the record gets, 1.25s of them for the needle to come down, even when everything is ready sooner
 
 // the record's pieces: wedges with a kinked edge, each shared with its neighbour, some snapped in two
 const SHARDS = (() => {
@@ -30,7 +30,7 @@ const NOTES = [[0, 7, -21, -14, 5, 0.85], [1, 15, -13, 12, 6, 1.3], [0, 1, -27, 
 function Note({ n: [g, x, y, r, size, at], dead }) {
   const glyph = <svg viewBox="0 0 24 24"><path d={GLYPHS[g]} /></svg>
   return (
-    <span className={`vinyl__note ${dead ? 'is-dead' : ''}`} style={{ '--x': `${x}vmin`, '--y': `${y * (dead ? 0.72 : 1)}vmin`, '--r': `${r}deg`, '--s': `${size * 1.3}vmin`, '--t': `${at * (dead ? 0.8 : 1)}s` }}>
+    <span className={`vinyl__note ${dead ? 'is-dead' : ''}`} style={{ '--x': `${x}vmin`, '--y': `${y * (dead ? 0.72 : 1)}vmin`, '--r': `${r}deg`, '--s': `${size * 1.3}vmin`, '--t': `${at * (dead ? 0.8 : 1) + 0.6}s` }}>
       {dead ? <><i>{glyph}</i><i>{glyph}</i></> : <i>{glyph}</i>}
     </span>
   )
@@ -145,7 +145,8 @@ function Record({ dead }) {
   )
 }
 
-// the colour drifting behind the record while it plays. Without a canvas a worker can draw on, the dark stays
+const NEEDLE = 1250 // ms until the needle is down: .35s wait and .9s swing (styles.css, ld-needle)
+// the colour drifting behind the record, let out by the needle. Without a canvas a worker can draw on, the dark stays
 function Haze({ theme, falling }) {
   const host = useRef(), worker = useRef()
   useEffect(() => {
@@ -154,16 +155,15 @@ function Haze({ theme, falling }) {
     const w = worker.current = new Worker(new URL('../haze.js', import.meta.url), { type: 'module' })
     const box = () => ({ w: el.clientWidth, h: el.clientHeight, dpr: Math.min(1.5, devicePixelRatio) })
     const fit = () => w.postMessage(box())
-    w.onmessage = () => el.classList.add('is-on')
     el.append(c)
     const off = c.transferControlToOffscreen()
-    w.postMessage({ canvas: off, theme, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...box() }, [off])
+    w.postMessage({ canvas: off, theme, from: performance.timeOrigin + performance.now() + NEEDLE, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...box() }, [off])
     addEventListener('resize', fit)
     return () => { removeEventListener('resize', fit); w.terminate(); c.remove() }
   }, [theme])
   useEffect(() => { // the label covers it by then
     if (!falling) return
-    const id = setTimeout(() => worker.current?.terminate(), ZOOM[1] * 1000)
+    const id = setTimeout(() => worker.current?.terminate(), (ZOOM[0] + (ZOOM[1] - ZOOM[0]) * 0.65) * 1000)
     return () => clearTimeout(id)
   }, [falling])
   return <div className="loader__haze" ref={host} />

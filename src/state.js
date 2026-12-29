@@ -16,7 +16,6 @@ export const state = {
   accent: '#dfd2b6', // tint of the hovered project
   hovering: false,
   velocity: 0, // scroll velocity from Lenis
-  workView: 'list',
   camYaw: 0, // hero drag orbits the camera around the messenger
   dragging: false,
   section: 'hero',

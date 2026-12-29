@@ -3,7 +3,7 @@ import Lenis from 'lenis'
 import { createPortal } from 'react-dom'
 import Scene from './components/Scene.jsx'
 import Loader from './components/Loader.jsx'
-import WorkOrbit from './components/WorkOrbit.jsx'
+import WorkStack from './components/WorkStack.jsx'
 import Route from './components/Route.jsx'
 import Retro from './components/Retro.jsx'
 import Recital from './components/Recital.jsx'
@@ -169,12 +169,10 @@ function Detail({ p, onClose }) {
   )
 }
 
-function Work() {
+function Work({ theme }) {
   const [open, setOpen] = useState(null)
-  const [view, setView] = useState('list')
   const [detail, setDetail] = useState(null)
   const closeDetail = useCallback(() => setDetail(null), [])
-  useEffect(() => { state.workView = view; if (view === 'orbit') state.hovering = false }, [view])
   const preview = useRef()
   const [hover, setHover] = useState(null)
 
@@ -210,18 +208,12 @@ function Work() {
         <h2>Worlds I've <em>built</em></h2>
         <div className="sec-head__row">
           <span className="mono">{String(projects.length).padStart(2, '0')} PROJECTS · 2025—2026</span>
-          <div className="toggle mono" role="tablist">
-            <button className={view === 'list' ? 'is-on' : ''} onClick={() => setView('list')}>List</button>
-            <span>/</span>
-            <button className={view === 'orbit' ? 'is-on' : ''} onClick={() => setView('orbit')}>Orbit</button>
-          </div>
         </div>
       </header>
 
-      {view === 'orbit' && <WorkOrbit onOpen={setDetail} />}
       <Detail p={detail} onClose={closeDetail} />
 
-      <ol className="work__list" onPointerLeave={leave} hidden={view !== 'list'}>
+      <ol className="work__list" onPointerLeave={leave}>
         {projects.map((p, i) => (
           <li
             key={p.id}
@@ -248,7 +240,7 @@ function Work() {
         ))}
       </ol>
 
-      <div className={`work__preview ${hover && view === 'list' ? 'is-on' : ''}`} ref={preview} aria-hidden>
+      <div className={`work__preview ${hover ? 'is-on' : ''}`} ref={preview} aria-hidden>
         {projects.map((p, i) => (
           <div key={p.id} className={`work__card ${hover?.id === p.id ? 'is-active' : ''}`} style={{ '--accent': p.accent }}>
             {p.image ? <img src={p.image} alt="" loading="lazy" /> : <div className="work__gen"><Mark /><b>{String(i + 1).padStart(2, '0')}</b></div>}
@@ -256,6 +248,8 @@ function Work() {
           </div>
         ))}
       </div>
+
+      <WorkStack theme={theme} onOpen={setDetail} opened={detail} />
     </section>
   )
 }
@@ -579,7 +573,7 @@ export default function App() {
           <Timeline />
         </section>
 
-        <Work />
+        <Work theme={theme} />
 
         <Route items={caps} />
 

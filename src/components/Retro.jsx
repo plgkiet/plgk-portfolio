@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { projects, links } from '../data/projects.js'
 import { Chapter } from './Story.jsx'
 import { state } from '../state.js'
+import { createGlitch } from '../glitch.js'
 
 /*
   The archive, on an iPad on a desk (src/desk.js). Scroll first flies the camera from the desk into
   the iPad, then flips through the channels. The screen itself keeps its CRT look (after
   arcmarumo.com/work/remyshoots): curved glass, scanlines, RGB fringing; the tick bar fills with scroll.
+  After the last channel the screen breaks (src/glitch.js).
 */
 
 function useClock() {
@@ -22,6 +24,7 @@ function useClock() {
 
 const TICKS = 96
 const ZOOM = 1.7 // screens of scroll spent flying from the desk into the iPad
+const BREAK = 1.3 // screens of scroll the screen takes to give out, after the last channel
 
 // Barrel-distortion displacement map for feDisplacementMap (R = x shift, G = y shift).
 // Output pixel p samples the source at c + (p - c)(1 + K r²): the centre bulges, edges bow and squeeze.
@@ -65,6 +68,7 @@ export default function Retro({ theme }) {
   const view = useRef()
   const track = useRef()
   const redo = useRef()
+  const broken = useRef()
   const [on, setOn] = useState(false)
   const [bw, setBw] = useState(false)
   const [ch, setCh] = useState(0)
@@ -74,12 +78,15 @@ export default function Retro({ theme }) {
     const io = new IntersectionObserver(([e]) => e.isIntersecting && setOn(true), { threshold: 0.2 })
     io.observe(sec.current.querySelector('.crt'))
     let raf, last = -1, desk = null, live = false, dead = false, asked = 0, building = false, due = 0
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const glitch = createGlitch(broken.current, projects[projects.length - 1], String(projects.length).padStart(2, '0'))
     const kept = {} // one desk per theme, so going back and forth only swaps canvases
     const rest = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 30)))
     const pin = sec.current.querySelector('.retro__pin')
     const stage = sec.current.querySelector('.retro__stage')
     const crt = sec.current.querySelector('.crt')
     const glass = sec.current.querySelector('.crt__screen')
+    const content = sec.current.querySelector('.crt__content')
     // layout box of the screen inside the stage; offsets ignore the transform we put on it
     const box = () => ({ w: crt.offsetWidth, h: crt.offsetHeight, cx: crt.offsetLeft + crt.offsetWidth / 2, cy: crt.offsetTop + crt.offsetHeight / 2, sw: stage.clientWidth, sh: stage.clientHeight })
     const show = (next, theme) => {
@@ -126,13 +133,14 @@ export default function Retro({ theme }) {
       if (kept[state.theme]) show(kept[state.theme], state.theme)
       else due = performance.now() + 2600
     }
-    const f = () => {
+    const f = (ms = 0) => {
       const r = pin.getBoundingClientRect()
       // the opening has the GPU to itself; the desk is built once the planet has landed
       if (!asked && state.intro === 1 && state.introStart >= 0) { asked = 1; setTimeout(() => (window.requestIdleCallback || setTimeout)(build), 3500) }
       if (due && (performance.now() > due || (r.top < innerHeight * 1.5 && r.bottom > 0))) { due = 0; build() }
       const zoomLen = ZOOM * innerHeight
-      const p = Math.min(1, Math.max(0, (-r.top - zoomLen) / (r.height - innerHeight - zoomLen)))
+      const breakLen = BREAK * innerHeight, len = r.height - innerHeight - zoomLen - breakLen
+      const p = Math.min(1, Math.max(0, (-r.top - zoomLen) / len))
       const near = r.top < innerHeight && r.bottom > 0
       let at = null
       if (live && near) {
@@ -144,6 +152,10 @@ export default function Retro({ theme }) {
         glass.style.transform = z === 1 ? 'none' : desk.quad(b.w, b.h, q)
         stage.style.setProperty('--dock', z)
         stage.classList.toggle('is-docked', z > 0.98)
+      }
+      if (r.bottom > 0) { // all broken a little before the screen is let go
+        const thrown = glitch.draw(ms, Math.min(1, Math.max(0, (-r.top - zoomLen - len) / breakLen - 0.08) / 0.7), state.theme === 'dead', still)
+        if (thrown !== null) content.style.translate = thrown ? `${thrown * 100}%` : ''
       }
       const max = Math.max(0, track.current.scrollWidth - view.current.clientWidth)
       const shift = p * max
@@ -175,7 +187,7 @@ export default function Retro({ theme }) {
     <section className={`retro ${on ? 'is-on' : ''} ${bw ? 'is-bw' : ''}`} data-scene="retro" ref={sec}>
       <CrtFilter />
       <Chapter scene="retro" />
-      <div className="retro__pin" style={{ height: `${100 + ZOOM * 100 + projects.length * 45}vh` }}>
+      <div className="retro__pin" style={{ height: `${100 + (ZOOM + BREAK) * 100 + projects.length * 45}vh` }}>
         <div className="retro__stage">
           <div className="crt">
             <div className="crt__screen">
@@ -225,6 +237,7 @@ export default function Retro({ theme }) {
                   <a href={`mailto:${links.email}`}>Email</a>
                 </footer>
               </div>
+              <canvas className="crt__broken" ref={broken} hidden aria-hidden />
               <div className="crt__fx" aria-hidden />
             </div>
           </div>

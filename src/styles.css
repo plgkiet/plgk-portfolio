@@ -90,15 +90,15 @@ main, .nav { position: relative; z-index: 2; }
     html.is-locked:has(.loader:not(.is-out)) .scene { right: 10px; }
   }
 }
-.loader__haze { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
-.loader__haze.is-on { opacity: 1; }
+.loader__haze { position: absolute; inset: 0; }
 .loader__haze canvas { display: block; width: 100%; height: 100%; }
 /* the record: plain transforms only, so it keeps turning while the scene is built (33⅓ rpm is 1.8s a turn) */
 .vinyl { position: absolute; left: 50%; top: 50%; width: 56vmin; aspect-ratio: 1; margin: -28vmin 0 0 -28vmin; perspective: 120vmin; }
 .vinyl { --wax: #1b1916; --groove: #24211d; }
 .vinyl.is-dead { --wax: #17111b; --groove: #251c29; }
 .vinyl > *, .vinyl__spin > * { position: absolute; inset: 0; }
-.vinyl__spin { will-change: transform; animation: ld-turn 1.8s linear infinite; }
+/* it stands still until the needle is down (1.25s, NEEDLE in Loader), takes one turn to get up to speed, then keeps it */
+.vinyl__spin { will-change: transform; animation: ld-turn 2.7s cubic-bezier(.5,0,.8,.7) 1.25s, ld-turn 1.8s linear 3.95s infinite; }
 .vinyl__disc, .vinyl__shard {
   border-radius: 50%;
   background:
@@ -124,9 +124,8 @@ main, .nav { position: relative; z-index: 2; }
 .vinyl__arm { left: 59vmin !important; top: 2vmin !important; width: 8vmin; height: 44vmin; overflow: visible; transform-origin: 4vmin 4vmin; transform: rotate(4deg); fill: none; stroke: var(--cream); stroke-width: 1.3; animation: ld-needle .9s cubic-bezier(.4,0,.2,1) .35s forwards, ld-play 9s linear 1.25s forwards; transition: opacity .5s ease; }
 .vinyl__arm .is-head { fill: var(--cream); stroke: none; }
 .vinyl__arm circle { fill: var(--groove); }
-/* side B: dug up. The motor is dying too, so the turn drags and catches up */
-.vinyl.is-dead .vinyl__spin { animation: ld-drag 2.7s linear infinite; }
-.vinyl.is-dead .vinyl__sheen { animation: ld-flicker 2.1s linear infinite; filter: sepia(1) hue-rotate(260deg); }
+/* side B: dug up */
+.vinyl.is-dead .vinyl__sheen { animation: ld-flicker 2.1s linear 1.25s infinite; filter: sepia(1) hue-rotate(260deg); }
 .vinyl__age { width: 100%; height: 100%; fill: none; overflow: visible; }
 .vinyl__age .is-scratch { stroke: #d9c6d0; stroke-opacity: .2; stroke-width: .7; }
 .vinyl__age .is-deep { stroke-opacity: .42; stroke-width: .6; }
@@ -202,7 +201,6 @@ main, .nav { position: relative; z-index: 2; }
 @keyframes ld-in { to { opacity: 1; } }
 @keyframes ld-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes ld-turn { to { transform: rotate(1turn); } }
-@keyframes ld-drag { 0% { transform: rotate(0); } 38% { transform: rotate(150deg); } 47% { transform: rotate(166deg); } 53% { transform: rotate(171deg); } 64% { transform: rotate(226deg); } 100% { transform: rotate(1turn); } }
 @keyframes ld-flicker { 0%, 100% { opacity: .55; } 9% { opacity: .3; } 14% { opacity: .6; } 46% { opacity: .5; } 50% { opacity: .18; } 55% { opacity: .55; } 80% { opacity: .38; } }
 @keyframes ld-needle { to { transform: rotate(26deg); } }
 @keyframes ld-play { from { transform: rotate(26deg); } to { transform: rotate(36deg); } }
@@ -211,7 +209,7 @@ main, .nav { position: relative; z-index: 2; }
 @keyframes ld-snap-a { 0%, 30% { transform: none; animation-timing-function: cubic-bezier(.45,0,.9,.6); } 100% { transform: translate(-3vmin, 17vmin) rotate(-95deg); } }
 @keyframes ld-snap-b { 0%, 30% { transform: none; animation-timing-function: cubic-bezier(.45,0,.9,.6); } 100% { transform: translate(2.5vmin, 24vmin) rotate(70deg); } }
 @keyframes ld-break { 60% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) rotateX(var(--f)) scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { .vinyl .vinyl__spin, .vinyl.is-dead .vinyl__spin, .vinyl.is-dead .vinyl__sheen { animation: none; } .vinyl__notes { display: none; } .vinyl__arm { animation: none; transform: rotate(26deg); } .loader:not(.is-build, .is-pick) .vinyl__shard { animation: ld-out .6s ease forwards; } .loader.is-show .loader__veil { animation: ld-out .8s ease .5s both; } }
+@media (prefers-reduced-motion: reduce) { .vinyl .vinyl__spin, .vinyl.is-dead .vinyl__sheen { animation: none; } .vinyl__notes { display: none; } .vinyl__arm { animation: none; transform: rotate(26deg); } .loader:not(.is-build, .is-pick) .vinyl__shard { animation: ld-out .6s ease forwards; } .loader.is-show .loader__veil { animation: ld-out .8s ease .5s both; } }
 
 /* ---------- Nav ---------- */
 .nav {
@@ -407,17 +405,17 @@ section { position: relative; padding: 18vh var(--gutter); }
 .hero__hud .bc { bottom: var(--gutter); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 @media (max-width: 760px) { .hero__hud .bc { display: none; } }
 
-/* ---------- Work view toggle (after bleibtgleich.dev Cards / Sphere) ---------- */
 .sec-head__row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.toggle { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.toggle button { padding: 8px 14px; border: 1px solid transparent; border-radius: 99px; transition: 0.3s; }
-.toggle button.is-on { color: var(--cream-ink); background: var(--cream); }
-.toggle button:not(.is-on):hover { border-color: var(--line); color: var(--ink); }
 
-/* ---------- Orbit (huyml.co-style helix) ---------- */
-.orbit { position: relative; height: 420vh; margin: 0 calc(var(--gutter) * -1); touch-action: pan-y; }
-.orbit__sticky { position: sticky; top: 0; height: 100vh; }
-.orbit__hud { position: absolute; left: var(--gutter); right: var(--gutter); bottom: var(--gutter); display: flex; justify-content: space-between; color: var(--muted); pointer-events: none; }
+/* ---------- Stack: the projects as sleeves standing on a record, each tagged with its track ---------- */
+.stack { --card: #dfd2b6; --card-ink: #15130e; position: relative; height: 240vh; margin: 0 calc(var(--gutter) * -1); touch-action: pan-y; user-select: none; }
+[data-theme='dead'] .stack { --card: #c3ad98; --card-ink: #24101f; }
+.stack__stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.stack__tag { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; display: flex; padding: 7px 10px 7px 0; background: var(--card); color: var(--card-ink); font: 500 11px/1 var(--f-mono); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; transition: opacity .25s; }
+.stack__tag i { margin: -7px 8px -7px 0; padding: 7px; background: var(--card-ink); color: var(--card); font-style: normal; transition: background .25s, color .25s; }
+.stack__tag.is-on i, .stack__tag:focus-visible i { background: var(--accent); color: #15130e; }
+.stack__hud { position: absolute; left: var(--gutter); right: var(--gutter); bottom: var(--gutter); display: flex; justify-content: space-between; color: var(--ink); pointer-events: none; }
+@media (max-width: 760px) { .stack__hud { font-size: 9px; } .stack__tag { padding: 4px 6px 4px 0; font-size: 8px; } .stack__tag i { margin: -4px 5px -4px 0; padding: 4px; } }
 
 /* ---------- Detail modal ---------- */
 .detail { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: var(--gutter); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity 0.5s var(--ease); }
@@ -438,7 +436,6 @@ section { position: relative; padding: 18vh var(--gutter); }
 
 @media (max-width: 760px) {
   .sec-head__row { flex-wrap: wrap; }
-  .toggle button { white-space: nowrap; padding: 6px 10px; }
 }
 
 /* ---------- Route (two26-style winding line, in the site's own dark/cream theme) ---------- */
@@ -550,6 +547,8 @@ section { position: relative; padding: 18vh var(--gutter); }
 .crt__chan.is-focus .crt__meta em { opacity: 1; }
 .crt__ticks { display: grid; grid-template-columns: repeat(var(--total), 1fr); gap: 0.35%; height: 22px; }
 .crt__ticks i { background: var(--ink); transform-origin: center; opacity: 0.5; transition: transform 0.25s; transform: scaleY(calc(0.12 + 0.88 * clamp(0, var(--n, 0) - var(--i), 1))); }
+.crt__broken { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; image-rendering: pixelated; }
+.crt__broken[hidden] { display: block; visibility: hidden; }
 .crt__fx {
   position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 3;
   background:
@@ -744,6 +743,7 @@ body:has(.hero:hover) .zoom, .is-intro .zoom { opacity: 0; }
   .rail { left: 14px; }
   main > section:not(.hero):not(.retro) { padding-left: max(var(--gutter), 64px); }
   .retro > .chapter { padding-left: max(var(--gutter), 64px); }
+  .stack { margin-left: calc(max(var(--gutter), 64px) * -1); }
 }
 @media (min-width: 761px) {
   .tline { max-width: 54vw; grid-template-columns: 0.8fr 1.2fr; }
