@@ -4,13 +4,14 @@ import { createPortal } from 'react-dom'
 import Scene from './components/Scene.jsx'
 import Loader from './components/Loader.jsx'
 import WorkStack from './components/WorkStack.jsx'
+import MusicBox from './components/MusicBox.jsx'
 import Route from './components/Route.jsx'
 import Retro from './components/Retro.jsx'
 import Recital from './components/Recital.jsx'
 import { Grove } from './components/Grove.jsx'
 import { Chapter, Speech, ChapterRail } from './components/Story.jsx'
 import { Zoom, Timeline, Parade, Artboard, defaultStampArt } from './components/Extras.jsx'
-import { projects, platforms, graphic, links } from './data/projects.js'
+import { projects, graphic, links } from './data/projects.js'
 import { logoPath, LOGO_VB_W, LOGO_VB_H } from './logo.js'
 import { state, WORLDS, DIVE } from './state.js'
 
@@ -583,16 +584,7 @@ export default function App() {
             <span className="mono">[ 04 — ENTERPRISE ]</span>
             <h2>Shipping <em>at scale</em></h2>
           </header>
-          <div className="platforms__table">
-            {platforms.map((p, i) => (
-              <div className="prow" key={p.name} data-reveal>
-                <span className="mono">{String(i + 1).padStart(2, '0')}</span>
-                <b>{p.name}</b>
-                <span>{p.note}</span>
-                <span className="mono">{p.stack}</span>
-              </div>
-            ))}
-          </div>
+          <MusicBox theme={theme} />
         </section>
 
         <Retro theme={theme} />

@@ -380,7 +380,7 @@ function Sheet({ b, i, plain, look, hot, setHot, open, focus, tags, solid, t0, s
     return { on: new THREE.Color(look.tint), off: new THREE.Color(look.tint).multiplyScalar(0.5), spot: new THREE.Vector3(...s), v: new THREE.Vector3(), d: new THREE.Vector3(), ray: new THREE.Raycaster(), flat: 0 }
   }, [b, look])
   useFrame((st, dt) => {
-    const t = st.clock.elapsedTime, k = 1 - Math.pow(0.002, dt), go = still ? 1 : spring((t - t0.current - 0.5 - i * 0.11) / 1.2)
+    const t = st.clock.elapsedTime, k = 1 - Math.pow(0.002, dt), go = still ? 1 : spring((t - t0.current - 0.1 - i * 0.06) / 0.9)
     // before the pile goes up its pictures are handed to the graphics card, one sheet a frame, so nothing catches then
     if (t0.current === Infinity && (v.n = (v.n ?? -1) + 1) % SHEETS.length === i) mats.forEach((m) => st.gl.initTexture(m.map))
     v.flat += ((mine ? 1 : 0) - v.flat) * k
@@ -457,9 +457,9 @@ function Pile({ theme, host, cue, drag, tags, hot, setHot, open, focus, still })
       v.to.set(0, 1.3, 0)
       v.pos.set(st.pointer.x * 0.7, 1.3 + far * 0.27 + st.pointer.y * 0.4, far)
     }
-    carton.current.scale.y = still ? 1 : Math.max(0.001, spring((st.clock.elapsedTime - t0.current) / 1.1))
+    carton.current.scale.y = still ? 1 : Math.max(0.001, spring((st.clock.elapsedTime - t0.current) / 0.8))
     // the page is let go last, and runs out from the front
-    const out = still ? 1 : THREE.MathUtils.smoothstep(st.clock.elapsedTime - t0.current, 0.9, 3.4)
+    const out = still ? 1 : THREE.MathUtils.smoothstep(st.clock.elapsedTime - t0.current, 0.3, 2)
     for (const x of [0, 1]) kit.strip.groups[x].count = Math.round(out * (SCORE.length - 1)) * 6
     cam.position.lerp(v.pos, k)
     v.look.lerp(v.to, k)
@@ -489,7 +489,8 @@ export default function WorkStack({ theme, onOpen, opened }) {
   const drag = useRef({ angle: 0, vel: 0, down: false, x: 0, t: 0, far: 0 })
   const [hot, setHot] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [near, setNear] = useState(false) // cut and pasted only once you are on the way down to it
+  const [near, setNear] = useState(false) // cut and pasted in the first quiet moment after the intro, or once you are on the way down to it
+  const [warm, setWarm] = useState(false) // its pictures are with the graphics card
   const [seen, setSeen] = useState(false)
   const cue = useRef(false) // enough of it in view to start building
   const open = (i) => {
@@ -517,19 +518,30 @@ export default function WorkStack({ theme, onOpen, opened }) {
     }
     const up = () => { d.down = false; if (performance.now() - d.t > 80) d.vel = 0 }
     const watch = (f, rootMargin) => { const io = new IntersectionObserver(([e]) => f(e.isIntersecting), { rootMargin }); io.observe(el); return io }
-    const ios = [watch((v) => v && setNear(true), '120% 0px'), watch(setSeen, '10% 0px'), watch((v) => { cue.current ||= v }, '0px 0px -45% 0px')]
+    const ios = [watch((v) => v && setNear(true), '120% 0px'), watch(setSeen, '40% 0px'), watch((v) => { cue.current ||= v }, '0px 0px -20% 0px')]
+    const early = setInterval(() => {
+      if (document.documentElement.classList.contains('is-locked')) return
+      clearInterval(early)
+      ;(window.requestIdleCallback ?? setTimeout)(() => setNear(true), window.requestIdleCallback && { timeout: 2500 })
+    }, 400)
     el.addEventListener('pointerdown', down)
     addEventListener('pointermove', move)
     addEventListener('pointerup', up)
     addEventListener('pointercancel', up)
-    return () => { clearTimeout(wait.current); ios.forEach((io) => io.disconnect()); el.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
+    return () => { clearInterval(early); clearTimeout(wait.current); ios.forEach((io) => io.disconnect()); el.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
   }, [])
+
+  useEffect(() => {
+    if (!near) return
+    const id = setTimeout(() => setWarm(true), 2500)
+    return () => clearTimeout(id)
+  }, [near])
 
   const hp = hot != null ? SHEETS[hot].p : null
   return (
     <div className="stack" ref={host} data-cursor={hp ? 'Open' : 'Drag'}>
       <div className="stack__stage">
-        {near && <Canvas flat dpr={[1, 2]} frameloop={seen ? 'always' : 'never'} camera={{ position: [0, 5, 16], fov: 32 }} gl={{ antialias: true, alpha: true }}>
+        {near && <Canvas flat dpr={[1, 2]} frameloop={seen || !warm ? 'always' : 'never'} camera={{ position: [0, 5, 16], fov: 32 }} gl={{ antialias: true, alpha: true }}>
           <Pile key={theme} theme={theme} host={host} cue={cue} drag={drag} tags={tags} hot={hot} setHot={setHot} open={open} focus={focus} still={STILL.matches} />
         </Canvas>}
         {SHEETS.map((b, i) => (

@@ -30,12 +30,12 @@ void main() {
 }`
 // from the ground colour up to the brightest shapes, then the dots. Each record's own colours: its wax, its worn rim, its label
 const MAPS = {
-  dead: ['#2a1d31', '#48334a', '#7d6470', '#c3ad98', '#3a2a35'],
+  dead: ['#151313', '#2a2424', '#5a4d49', '#a99380', '#1d1919'],
   live: ['#2b2822', '#4d463a', '#8f8469', '#dfd2b6', '#3a352b'],
 }
 
 const SPREAD = 1.7 // s from the needle to the corners
-let gl, u, still, from = 0, far = 1
+let gl, u, still, from = Infinity, far = 1 // `from` comes with the needle
 const draw = (now) => {
   gl.uniform1f(u('uT'), now / 1000 + 20)
   const t = still ? 1 : Math.min(1, Math.max(0, (performance.timeOrigin + performance.now() - from) / 1000 / SPREAD))
@@ -54,11 +54,11 @@ const size = (w, h, dpr) => {
   gl.uniform1f(u('uCell'), Math.round(6 * dpr))
 }
 onmessage = ({ data }) => {
-  if (data.canvas) {
+  if (data.from) from = data.from
+  else if (data.canvas) {
     gl = data.canvas.getContext('webgl', { antialias: false })
     if (!gl) return
     still = data.still
-    from = data.from
     const prog = gl.createProgram()
     for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
       const s = gl.createShader(type)

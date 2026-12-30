@@ -816,10 +816,11 @@ function useScrollKey() {
     while (i < tops.length - 1 && tops[i + 1] <= center) i++
     const a = { ...KEYS[ORDER[i]] }
     const b = KEYS[ORDER[Math.min(i + 1, ORDER.length - 1)]]
-    if (ORDER[i] === 'work') { // the record takes the middle: as it comes up the planet leaves for the corner it has in the next chapter
-      if (!stack.current?.isConnected) stack.current = document.querySelector('.stack')
+    const taken = { work: '.stack', platforms: '.mbox' }[ORDER[i]]
+    if (taken) { // the record, or the music box, takes the middle: as it comes up the planet leaves for the corner it has on the road
+      if (!stack.current?.isConnected || !stack.current.matches(taken)) stack.current = document.querySelector(taken)
       const s = stack.current ? sm(clamp((vh - stack.current.getBoundingClientRect().top) / (vh * 0.8), 0, 1)) : 0
-      for (const k in a) a[k] += (b[k] - a[k]) * s
+      for (const k in a) a[k] += (KEYS.caps[k] - a[k]) * s
     }
     const t = i === ORDER.length - 1 ? 0 : sm(clamp((vh - tops[i + 1]) / (vh - center), 0, 1))
     for (const k in a) out.current[k] = a[k] + (b[k] - a[k]) * t

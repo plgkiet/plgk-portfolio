@@ -9,7 +9,8 @@ import arm from '../assets/lacrimosa-arm.webp'
 // slides to the middle and plays while the scene is built. On side B
 // every note that leaves the needle snaps in two and drops. Then the record breaks, the view falls through the hole in its label, and the burnt planet comes up out of the dark on the other side. On the way in it comes back to life (World, Reveal).
 const HOLE = 4.5 / 200 // radius of the spindle hole, in label widths
-const SPIN_UP = 4200 // ms the record gets, 1.25s of them for the needle to come down, even when everything is ready sooner
+const SPIN_UP = 3500 // ms the record gets once the needle is let go, .95s of them for it to come down
+const HOLD = 2000 // ms the needle waits, at most, for the scene to be built
 
 // the record's pieces: wedges with a kinked edge, each shared with its neighbour, some snapped in two
 const SHARDS = (() => {
@@ -32,7 +33,7 @@ const NOTES = [[0, 7, -21, -14, 5, 0.85], [1, 15, -13, 12, 6, 1.3], [0, 1, -27, 
 function Note({ n: [g, x, y, r, size, at], dead }) {
   const glyph = <svg viewBox="0 0 24 24"><path d={GLYPHS[g]} /></svg>
   return (
-    <span className={`vinyl__note ${dead ? 'is-dead' : ''}`} style={{ '--x': `${x}vmin`, '--y': `${y * (dead ? 0.72 : 1)}vmin`, '--r': `${r}deg`, '--s': `${size * 1.3}vmin`, '--t': `${at * (dead ? 0.8 : 1) + 0.6}s` }}>
+    <span className={`vinyl__note ${dead ? 'is-dead' : ''}`} style={{ '--x': `${x}vmin`, '--y': `${y * (dead ? 0.72 : 1)}vmin`, '--r': `${r}deg`, '--s': `${size * 1.3}vmin`, '--t': `${at * (dead ? 0.8 : 1) + 0.3}s` }}>
       {dead ? <><i>{glyph}</i><i>{glyph}</i></> : <i>{glyph}</i>}
     </span>
   )
@@ -90,9 +91,9 @@ function Record({ dead }) {
   )
 }
 
-const NEEDLE = 1250 // ms until the needle is down: .35s wait and .9s swing (styles.css, ld-needle)
+const NEEDLE = 950 // ms from the cue until the needle is down (styles.css, ld-needle)
 // the colour drifting behind the record, let out by the needle. Without a canvas a worker can draw on, the dark stays
-function Haze({ theme, falling }) {
+function Haze({ theme, cued, falling }) {
   const host = useRef(), worker = useRef()
   useEffect(() => {
     const c = document.createElement('canvas'), el = host.current
@@ -102,10 +103,11 @@ function Haze({ theme, falling }) {
     const fit = () => w.postMessage(box())
     el.append(c)
     const off = c.transferControlToOffscreen()
-    w.postMessage({ canvas: off, theme, from: performance.timeOrigin + performance.now() + NEEDLE, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...box() }, [off])
+    w.postMessage({ canvas: off, theme, still: matchMedia('(prefers-reduced-motion: reduce)').matches, ...box() }, [off])
     addEventListener('resize', fit)
     return () => { removeEventListener('resize', fit); w.terminate(); c.remove() }
   }, [theme])
+  useEffect(() => { if (cued) worker.current?.postMessage({ from: performance.timeOrigin + performance.now() + NEEDLE }) }, [cued])
   useEffect(() => { // the label covers it by then
     if (!falling) return
     const id = setTimeout(() => worker.current?.terminate(), (ZOOM[0] + (ZOOM[1] - ZOOM[0]) * 0.65) * 1000)
@@ -149,6 +151,7 @@ function Sides({ onChoose }) {
 
 export default function Loader({ onPick, onDone, onDrawn }) {
   const [phase, setPhase] = useState('pick') // pick → build → show → out → gone
+  const [cued, setCued] = useState(false) // the needle is let go
   const num = useRef(), slide = useRef(), veil = useRef()
   const choose = (theme) => {
     // the page changes worlds only once the record is in place, so the side you left does not flash
@@ -172,35 +175,38 @@ export default function Loader({ onPick, onDone, onDrawn }) {
       el.style.opacity = Math.min(1, Math.max(0, 1 - (s - ZOOM[1]) / 0.5)) // all dark by now: let the planet through
     }
     const t0 = performance.now()
-    let last = t0, waited = 0 // only time on screen counts: a background tab gets no frames
+    let last = t0, waited = 0, cue = 0 // only time on screen counts: a background tab gets no frames
     const tick = () => {
       const now = performance.now()
       waited += Math.min(500, now - last)
       last = now
-      if (!readyAt && ((state.sceneReady && waited > SPIN_UP) || waited > 10000)) {
+      // building the scene holds up the whole screen for a tenth of a second here and there: it is done while the record
+      // lies still, and nothing moves until it is over
+      if (!cue && (state.sceneReady || waited > HOLD)) { cue = waited; setCued(true) }
+      if (!readyAt && ((state.sceneReady && cue && waited > cue + SPIN_UP) || waited > 10000)) {
         readyAt = now
         state.boot = 1
         setPhase('show')
         later(() => { setPhase('out'); state.intro = 1; onDone?.() }, BOOT_HOLD * 1000)
         later(() => setPhase('gone'), BOOT_HOLD * 1000 + 900)
       }
-      const a = Math.min(1, (now - t0) / SPIN_UP), b = readyAt ? Math.min(1, (now - readyAt) / (ZOOM[0] * 1000)) : 0
+      const a = Math.min(1, (now - t0) / (SPIN_UP + 900)), b = readyAt ? Math.min(1, (now - readyAt) / (ZOOM[0] * 1000)) : 0
       if (readyAt) fall((now - readyAt) / 1000)
       const base = 40 * (1 - (1 - a) * (1 - a))
       if (num.current) num.current.textContent = String(Math.round(base + (100 - base) * b)).padStart(3, '0')
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    later(() => onDrawn?.(), 250) // let the record paint before the heavy work starts
+    later(() => onDrawn?.(), 80) // let the record paint before the heavy work starts
     return () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf) }
   }, [playing, onDone, onDrawn])
   if (phase === 'gone') return null
   if (!playing) return <div className="loader is-pick"><div className="loader__dark" /><Sides onChoose={choose} /></div>
   return (
-    <div className={`loader is-${phase}`}>
+    <div className={`loader is-${phase} ${cued ? 'is-cued' : ''}`}>
       <div className="loader__veil" ref={veil}>
         <div className="loader__dark" />
-        <Haze theme={state.theme} falling={phase !== 'build'} />
+        <Haze theme={state.theme} cued={cued} falling={phase !== 'build'} />
         <Record dead={state.theme === 'dead'} />
       </div>
       <b className="loader__num mono" ref={num}>000</b>

@@ -56,7 +56,7 @@ export function Chapter({ scene }) {
 
 // Speech bubble pinned over the 3D messenger's head (after the dialogue in messenger.abeto.co).
 // the messenger is behind a solid panel: don't float his bubble over it
-const PANELS = '.platforms__table, .graphic__list, .art, .reel__stage, .parade, .env, .stack__stage'
+const PANELS = '.mbox__stage, .graphic__list, .art, .reel__stage, .parade, .env, .stack__stage'
 // on phones the text runs right across the planet, so his bubble also waits for it to pass
 const TEXT = `${PANELS}, .panel, .work__list, .sec-head, .chapter__title, .chapter__line, .marquee`
 function hidden(p) {
